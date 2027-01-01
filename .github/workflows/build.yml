@@ -28,7 +28,9 @@ jobs:
           - name: Linux x64
             os: ubuntu-latest
             script: dist:linux
-            artifact: dist/*.AppImage
+            artifact: |
+              dist/*.AppImage
+              dist/*.deb
 
     steps:
       - name: Check out source
@@ -52,3 +54,26 @@ jobs:
           name: electron-stress-lab-${{ matrix.name }}
           path: ${{ matrix.artifact }}
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packaged installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Create release and attach installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Electron Stress Lab $GITHUB_REF_NAME" \
+            --generate-notes
