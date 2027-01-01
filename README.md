@@ -8,7 +8,9 @@
 
 Electron Stress Lab is a local, visual load-testing tool for API developers. Paste complete cURL commands or provide one endpoint, shape the traffic, run it from your own machine, and inspect response rate, errors, latency percentiles, and request-level results.
 
-![Electron Stress Lab mark](app/assets/stress-mark.png)
+<p align="center">
+  <img src="app/assets/stress-mark.png" width="180" alt="Electron Stress Lab mark" />
+</p>
 
 ## Why it exists
 
@@ -61,6 +63,49 @@ npm run dist:linux
 ```
 
 Artifacts are written to `dist/`. The current configuration targets macOS arm64 DMG, Windows x64 NSIS, and Linux x64 AppImage plus Debian package. See [BUILDING.md](BUILDING.md) for platform notes and CI behavior.
+
+## Downloads
+
+Download the latest native installers from [GitHub Releases](https://github.com/Tony-Emad/Electron-Stress-Lab/releases/latest). Release builds are generated on native GitHub Actions runners for each platform.
+
+### macOS
+
+1. Download the `.dmg` file.
+2. Open it and drag **Electron Stress Lab** into **Applications**.
+3. Open the app from Applications. The current release target is Apple Silicon arm64.
+
+### Windows
+
+1. Download the `.exe` installer.
+2. Run it and choose an installation folder if needed.
+3. Launch **Electron Stress Lab** from the Start menu or desktop shortcut.
+
+### Linux
+
+For AppImage:
+
+```bash
+chmod +x electron-stress-lab-*.AppImage
+./electron-stress-lab-*.AppImage
+```
+
+For Debian/Ubuntu:
+
+```bash
+sudo apt install ./electron-stress-lab-*.deb
+```
+
+## Basic usage
+
+1. Choose **cURL targets** and paste a complete cURL command, or switch to **Single URL**.
+2. Set the number of requests and choose `Spike`, `Bulk`, or `Sequential` fire mode.
+3. Review the planned request count and timeout guardrail.
+4. Select **Run load test** and watch progress in the command bar.
+5. Open **Run history** to compare runs, then select a snapshot to inspect latency and request-level details.
+
+For the complete walkthrough, see [docs/usage.md](docs/usage.md).
+
+Start with a staging endpoint and a small request count. Increase pressure gradually while watching error rate and p95/p99 latency.
 
 ## Project layout
 

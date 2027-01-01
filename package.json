@@ -24,7 +24,7 @@
   "build": {
     "appId": "com.tonyemad.electron.stresslab2",
     "productName": "Electron Stress Lab",
-    "artifactName": "${productName}-${version}-${arch}.${ext}",
+    "artifactName": "electron-stress-lab-${version}-${arch}.${ext}",
     "directories": {
       "output": "dist"
     },
