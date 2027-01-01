@@ -1,48 +1,119 @@
-# Electron Stress Lab
-
-> A focused desktop workspace for sending controlled HTTP load against APIs you own or are authorized to test.
-
-[![Build](https://github.com/Tony-Emad/Electron-Stress-Lab/actions/workflows/build.yml/badge.svg)](https://github.com/Tony-Emad/Electron-Stress-Lab/actions/workflows/build.yml)
-[![License: All rights reserved](https://img.shields.io/badge/license-All%20rights%20reserved-bb334d.svg)](LICENSE)
-[![Electron](https://img.shields.io/badge/runtime-Electron-47848f.svg)](https://www.electronjs.org/)
-
-Electron Stress Lab is a local, visual load-testing tool for API developers. Paste complete cURL commands or provide one endpoint, shape the traffic, run it from your own machine, and inspect response rate, errors, latency percentiles, and request-level results.
-
 <p align="center">
-  <img src="app/assets/stress-mark.png" width="180" alt="Electron Stress Lab mark" />
+  <img src="docs/banner.png" alt="Electron Stress Lab — Native HTTP Load Tester" width="100%" />
 </p>
 
-## Why it exists
+<h1 align="center">Electron Stress Lab</h1>
 
-Many API checks start as a cURL command and end up scattered across terminals and one-off scripts. Electron Stress Lab keeps that workflow in one place while preserving the request details that matter: method, headers, body, timeout behavior, concurrency, and a repeatable run history.
+<p align="center">
+  <strong>A native-feeling desktop HTTP load tester with a macOS Liquid Glass workspace.</strong><br/>
+  Paste any browser cURL or endpoint URL, fire real local traffic, and inspect p50–p99 latency in seconds.
+</p>
 
-## Features
+<p align="center">
+  <a href="https://github.com/Tony-Emad/Electron-Stress-Lab/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Tony-Emad/Electron-Stress-Lab?style=for-the-badge&color=0A84FF&label=Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/Tony-Emad/Electron-Stress-Lab/actions/workflows/build.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Tony-Emad/Electron-Stress-Lab/build.yml?style=for-the-badge&label=Build" alt="Build Status" />
+  </a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-38BDF8?style=for-the-badge" alt="Platforms" />
+  <img src="https://img.shields.io/badge/Electron-33-47848F?style=for-the-badge&logo=electron&logoColor=white" alt="Electron" />
+  <a href="https://github.com/Tony-Emad/Electron-Stress-Lab/stargazers">
+    <img src="https://img.shields.io/github/stars/Tony-Emad/Electron-Stress-Lab?style=for-the-badge&color=FBBF24" alt="GitHub Stars" />
+  </a>
+</p>
 
-- cURL-first request definitions with headers and bodies preserved.
-- Single-URL mode for a fast endpoint-focused load check.
-- Spike, bulk, and sequential fire modes.
-- Fixed-request, concurrency, and duration-based URL runs.
-- Optional warm-up timeout estimation with an explicit timeout limit.
-- Repeat-until-stopped runs and a lightweight recurring scheduler.
-- Local-only execution with no required cloud account or hosted test runner.
-- Run history with success rate, throughput, latency percentiles, and request details.
-- Native-feeling macOS shell with matching Windows and Linux packaging targets.
+<p align="center">
+  <a href="#-download">Download</a> ·
+  <a href="#-screenshots">Screenshots</a> ·
+  <a href="#-features">Features</a> ·
+  <a href="#-keyboard-shortcuts">Shortcuts</a> ·
+  <a href="#-run-from-source">Build from Source</a>
+</p>
 
-## Safety and authorization
+---
 
-Only test systems you own or have explicit permission to test. Load testing can degrade a service, trigger rate limits, create costs, or change server state.
+## Why Electron Stress Lab?
 
-Electron Stress Lab keeps live non-`GET`/`HEAD` cURL requests behind a confirmation dialog. That safeguard is not a substitute for authorization, staging environments, rate limits, or an agreed test window.
+Most API load checks start with **Copy as cURL** from Chrome DevTools — and quickly turn into messy terminal scripts or heavyweight cloud tools. **Electron Stress Lab** gives you a fast, 100% local desktop workspace that preserves your exact headers, auth tokens, and request bodies while giving you real-time telemetry, latency percentiles, and persistent run history.
 
-## Quick start
+---
+
+## 📸 Screenshots
+
+### Native Multi-Pane Liquid Glass Workspace
+Unified translucent titlebar, collapsible Run History sidebar, cURL target composer, and resizable split panes.
+
+<p align="center">
+  <img src="docs/screenshot-workspace.png" alt="Electron Stress Lab Workspace" width="100%" />
+</p>
+
+### Live Load Execution & Streaming Guardrails
+Instant progress telemetry, live elapsed stopwatch, status-bar progress, and smart detection for slow or streaming/SSE endpoints.
+
+<p align="center">
+  <img src="docs/screenshot-live.png" alt="Electron Stress Lab Live Run" width="100%" />
+</p>
+
+---
+
+## ✨ Features
+
+- **Native Liquid Glass UI** — Translucent macOS vibrancy, floating frosted panes, subtle specular rim lighting, and crisp `tabular-nums` typography.
+- **cURL-First Workflow** — Paste full browser `"Copy as cURL"` commands (headers, auth tokens, JSON/form bodies preserved automatically) or add multiple targets in one run.
+- **Single URL Mode** — Rapidly benchmark any endpoint with `Concurrent`, `Fixed`, or `Duration`-based load profiles.
+- **Flexible Fire Modes** — Hammer endpoints with **Spike** (all at once), **Bulk** (controlled waves of N), or **Sequential** (one by one).
+- **Real-Time Telemetry & Percentiles** — Success rate, throughput (RPS), `min / avg / p50 / p90 / p95 / p99 / max` latency spectrum, HTTP `2xx/3xx/4xx/5xx` & timeout breakdown, and request-level inspection table.
+- **Smart Auto-Timeout** — Optional warm-up probe measures baseline latency and sets an intelligent client timeout guardrail automatically.
+- **Repeat & Built-in Scheduler** — Run continuously until stopped or automate recurring load tests on a custom interval.
+- **100% Local & Private** — No cloud accounts, no telemetry, no external runners. All requests and history stay strictly on your machine.
+
+---
+
+## ⬇️ Download
+
+Pre-built native installers for **macOS**, **Windows**, and **Linux** are automatically published on [**GitHub Releases**](https://github.com/Tony-Emad/Electron-Stress-Lab/releases/latest):
+
+| Platform | Package | Architecture | Download |
+| :--- | :--- | :--- | :--- |
+| **macOS** | `.dmg` Installer | Apple Silicon (`arm64`) | [Download Latest](https://github.com/Tony-Emad/Electron-Stress-Lab/releases/latest) |
+| **Windows** | `.exe` NSIS Installer | `x64` | [Download Latest](https://github.com/Tony-Emad/Electron-Stress-Lab/releases/latest) |
+| **Linux** | `.AppImage` / `.deb` | `x64` | [Download Latest](https://github.com/Tony-Emad/Electron-Stress-Lab/releases/latest) |
+
+<details>
+<summary><strong>Installation Notes (macOS / Windows / Linux)</strong></summary>
+
+- **macOS:** Open the `.dmg`, drag **Electron Stress Lab** into **Applications**, and launch. *(Since builds are community/ad-hoc signed, if macOS Gatekeeper prompts on first open, right-click → Open or run `xattr -cr "/Applications/Electron Stress Lab.app"`.)*
+- **Windows:** Run the `.exe` installer and launch from the Start Menu or Desktop shortcut.
+- **Linux (AppImage):**
+  ```bash
+  chmod +x electron-stress-lab-*.AppImage
+  ./electron-stress-lab-*.AppImage
+  ```
+- **Linux (Debian/Ubuntu):**
+  ```bash
+  sudo apt install ./electron-stress-lab-*.deb
+  ```
+
+</details>
+
+---
+
+## ⌨️ Keyboard Shortcuts
+
+| Shortcut (macOS / Win-Linux) | Action |
+| :--- | :--- |
+| `⌘R` or `⌘↵` (`Ctrl+R` / `Ctrl+Enter`) | Run load test |
+| `Esc` or `⌘.` (`Ctrl+.`) | Stop active run |
+| `⌘\` (`Ctrl+\`) | Toggle History sidebar |
+| `⌘1` / `⌘2` / `⌘3` | Focus Composer / History / Results |
+
+---
+
+## 🛠 Run from Source
 
 ### Requirements
-
-- Node.js 20 or newer
-- npm
-- macOS, Windows, or Linux for development
-
-### Run from source
+- **Node.js 20+** and `npm`
 
 ```bash
 git clone https://github.com/Tony-Emad/Electron-Stress-Lab.git
@@ -51,84 +122,32 @@ npm install
 npm start
 ```
 
-Add a complete cURL command, choose the traffic mode, review the planned request count, and select **Run load test**. Results stay local to the app profile.
-
-## Build installers
+### Build Native Installers
 
 ```bash
-npm run dist
-npm run dist:mac
-npm run dist:win
-npm run dist:linux
+npm run dist:mac     # macOS arm64 DMG
+npm run dist:win     # Windows x64 NSIS EXE
+npm run dist:linux   # Linux x64 AppImage & DEB
 ```
 
-Artifacts are written to `dist/`. The current configuration targets macOS arm64 DMG, Windows x64 NSIS, and Linux x64 AppImage plus Debian package. See [BUILDING.md](BUILDING.md) for platform notes and CI behavior.
+See [BUILDING.md](BUILDING.md) and [docs/architecture.md](docs/architecture.md) for packaging and architecture details.
 
-## Downloads
+---
 
-Download the latest native installers from [GitHub Releases](https://github.com/Tony-Emad/Electron-Stress-Lab/releases/latest). Release builds are generated on native GitHub Actions runners for each platform.
+## 🛡 Safety & Authorization
 
-### macOS
+> **Only test systems you own or have explicit written permission to test.** Load testing can degrade production services, trigger rate limits, incur cloud costs, or mutate server state.
 
-1. Download the `.dmg` file.
-2. Open it and drag **Electron Stress Lab** into **Applications**.
-3. Open the app from Applications. The current release target is Apple Silicon arm64.
+---
 
-### Windows
+## 🤝 Contributing
 
-1. Download the `.exe` installer.
-2. Run it and choose an installation folder if needed.
-3. Launch **Electron Stress Lab** from the Start menu or desktop shortcut.
+Bug reports, feature ideas, and pull requests are welcome! Check [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md) to get started.
 
-### Linux
+If you find **Electron Stress Lab** useful, consider giving it a **⭐ Star** on GitHub — it helps more developers discover the project!
 
-For AppImage:
+---
 
-```bash
-chmod +x electron-stress-lab-*.AppImage
-./electron-stress-lab-*.AppImage
-```
+## 📄 License
 
-For Debian/Ubuntu:
-
-```bash
-sudo apt install ./electron-stress-lab-*.deb
-```
-
-## Basic usage
-
-1. Choose **cURL targets** and paste a complete cURL command, or switch to **Single URL**.
-2. Set the number of requests and choose `Spike`, `Bulk`, or `Sequential` fire mode.
-3. Review the planned request count and timeout guardrail.
-4. Select **Run load test** and watch progress in the command bar.
-5. Open **Run history** to compare runs, then select a snapshot to inspect latency and request-level details.
-
-For the complete walkthrough, see [docs/usage.md](docs/usage.md).
-
-Start with a staging endpoint and a small request count. Increase pressure gradually while watching error rate and p95/p99 latency.
-
-## Project layout
-
-```text
-app/       Electron main process, preload bridge, renderer, engine, styles, and assets
-build/     Installer icons
-docs/      Architecture and release notes
-```
-
-Read [docs/architecture.md](docs/architecture.md) before changing the engine or IPC contract.
-
-## Development principles
-
-- Keep traffic execution local and explicit.
-- Preserve the original request semantics when parsing cURL.
-- Make destructive or state-changing requests visible to the user.
-- Keep the renderer isolated from Node.js through the preload bridge.
-- Prefer small, reviewable changes with clear user-facing behavior.
-
-## Contributing
-
-Bug reports, focused feature requests, documentation improvements, and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then use the issue templates when opening a GitHub issue.
-
-## License
-
-Copyright © 2027 Tony Emad. All rights reserved. This repository is public for inspection, discussion, and GitHub forking, but no license is granted to copy, modify, redistribute, or use the software commercially without written permission. See [LICENSE](LICENSE).
+Copyright © 2027 Tony Emad. All rights reserved. See [LICENSE](LICENSE) for details.
