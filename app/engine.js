@@ -332,9 +332,14 @@ async function measureTimeout(plan, hardCapMs, signal, onProgress) {
   const samples = [];
   for (let i = 0; i < probeCount; i++) {
     if (signal?.aborted) break;
-    onProgress?.({ phase: 'warmup', done: i, total: probeCount, percent: 0 });
+    onProgress?.({ phase: 'warmup', done: i, total: probeCount, percent: Math.round((i / probeCount) * 100) });
     const row = await sendOne(plan[i], hardCapMs, i + 1, signal);
-    if (row.ok || row.status > 0) samples.push(row.duration_ms);
+    if (row.ok || row.status > 0) {
+      samples.push(row.duration_ms);
+    } else if (row.error_kind === 'timeout' || row.error_kind === 'cancelled') {
+      // Do not waste 3x hardCapMs if the endpoint is timing out or streaming.
+      break;
+    }
   }
   if (!samples.length) {
     // Server never answered a single probe → keep the hard cap.
@@ -389,10 +394,13 @@ async function runStress(opts, { onProgress, signal } = {}) {
   const startedAt = new Date(startedMs).toISOString();
   const rows = new Array(total);
   let done = 0;
+  let lastProgressMs = 0;
   const tick = () => {
     done += 1;
-    if (onProgress && (done % 10 === 0 || done === total)) {
-      onProgress({ done, total, percent: Math.round((done / total) * 100) });
+    const now = Date.now();
+    if (onProgress && (done === total || total <= 100 || done % 10 === 0 || now - lastProgressMs >= 100)) {
+      lastProgressMs = now;
+      onProgress({ phase: 'running', done, total, percent: Math.round((done / total) * 100) });
     }
   };
 
@@ -460,6 +468,7 @@ async function runStress(opts, { onProgress, signal } = {}) {
       timeout: timeoutInfo,
       mode,
       batch_size: mode === 'bulk' ? wave : null,
+      max_parallel: wave,
       targets: parsedTargets,
       request: parsedTargets[0], // primary target, for compact history rows
     },
