@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="surface" x1="12" y1="8" x2="116" y2="122" gradientUnits="userSpaceOnUse"><stop stop-color="#1d2759"/><stop offset=".48" stop-color="#4a61ef"/><stop offset="1" stop-color="#6d8cff"/></linearGradient>
+    <linearGradient id="edge" x1="20" y1="18" x2="108" y2="112" gradientUnits="userSpaceOnUse"><stop stop-color="#9cf8ff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#f2a5ff"/></linearGradient>
+    <linearGradient id="pulse" x1="42" y1="92" x2="91" y2="38" gradientUnits="userSpaceOnUse"><stop stop-color="#b9fbff"/><stop offset=".52" stop-color="#fff"/><stop offset="1" stop-color="#ffd8ff"/></linearGradient>
+    <radialGradient id="halo" cx="48" cy="30" r="88" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".28"/><stop offset=".52" stop-color="#bcd5ff" stop-opacity=".08"/><stop offset="1" stop-color="#bcd5ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="29" fill="url(#surface)"/><rect width="128" height="128" rx="29" fill="url(#halo)"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-6 91C21 61 46 55 69 69s39 12 65-14" stroke="#98efff" stroke-opacity=".18" stroke-width="1.2"/>
+    <path d="M-12 109c28-24 48-28 70-17s41 10 82-21" stroke="#f4b7ff" stroke-opacity=".14"/>
+    <path d="M18 4c13 11 23 24 29 40 7 18 20 24 36 23 13-1 24-7 34-18" stroke="#c9d8ff" stroke-opacity=".12"/>
+    <circle cx="22" cy="91" r="2" fill="#9cf8ff" stroke="none" opacity=".82"/><circle cx="102" cy="48" r="1.7" fill="#f2a5ff" stroke="none" opacity=".85"/><circle cx="87" cy="97" r="1.4" fill="#fff" stroke="none" opacity=".55"/>
+  </g>
+  <path d="M64 22 99 42v40l-35 20-35-20V42z" fill="#17224e" fill-opacity=".22" stroke="url(#edge)" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M64 22v80M29 42l70 40M99 42 29 82" stroke="#dbe5ff" stroke-opacity=".22" stroke-width="1.5"/>
+  <path d="M74 34 49 66h17l-8 28 28-40H69z" fill="url(#pulse)"/><path d="M74 34 49 66h17l-8 28 28-40H69z" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="1" stroke-linejoin="round"/>
+  <g fill="none" stroke-linecap="round"><path d="M35 52c5-9 14-15 25-17" stroke="#9cf8ff" stroke-opacity=".74" stroke-width="2.2"/><path d="M93 76c-4 8-12 14-22 17" stroke="#f2a5ff" stroke-opacity=".66" stroke-width="2.2"/></g>
+</svg>
