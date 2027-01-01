@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>Electron Stress Lab</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo"><img src="assets/stress-mark.png" alt="" /></span>
+        <div class="brand-copy"><div class="title">Electron <span class="brand-version">STRESS LAB</span></div><div class="subtitle">HTTP load testing workspace</div></div>
+      </div>
+      <nav class="header-nav" aria-label="Workspace views">
+        <button class="nav-item header-nav-item active" id="navSetup" data-scroll="setupSection"><span class="nav-icon">＋</span><span>New test</span><kbd>⌘1</kbd></button>
+        <button class="nav-item header-nav-item" id="navHistory" data-scroll="historySection"><span class="nav-icon">↻</span><span>Run history</span><kbd>⌘2</kbd></button>
+        <button class="nav-item header-nav-item" id="navDetails" data-scroll="detailsSection"><span class="nav-icon">↗</span><span>Run details</span><kbd>⌘3</kbd></button>
+      </nav>
+      <div class="topbar-actions"><div class="engine-pill"><span class="engine-pulse"></span><span>LOCAL ENGINE</span></div><div id="state" class="state idle"><span class="dot"></span><span class="state-text">Idle</span></div></div>
+    </header>
+
+    <div class="app-body">
+      <main class="workspace">
+        <div class="workspace-head">
+          <div><div class="breadcrumb">STRESS LAB <span>/</span> NEW TEST</div><h1>Test workspace</h1><p>Shape your traffic, run it locally, and inspect the signal.</p></div>
+          <div class="workspace-head-art"><img src="assets/stress-hero.png" alt="" /></div>
+        </div>
+
+        <div class="runbar commandbar"><div class="command-label"><span class="command-dot"></span><div><strong>Ready to run</strong><span>Configure your target below</span></div></div><div class="run-actions"><button id="runBtn" class="btn primary"><span class="btn-icon">▶</span> Run load test</button><button id="stopBtn" class="btn danger" disabled><span class="btn-icon">■</span> Stop</button><label class="toggle inline-toggle"><input id="repeatRun" type="checkbox" /><span class="track"><span class="thumb"></span></span><span class="toggle-label">Repeat until stopped</span></label></div><div id="progress" class="progress"><div id="progressBar"></div><span id="progressText"></span></div></div>
+
+        <section class="panel setup-panel" id="setupSection">
+          <div class="panel-head"><div class="panel-title"><span class="section-index">01</span><div><h2>Request definition</h2><p class="hint">Choose what to hit and how much pressure to apply.</p></div></div><div class="panel-status"><span class="mini-signal"></span> READY</div></div>
+          <div class="target-toolbar"><div class="tabs" role="tablist" aria-label="Target input mode"><button class="tab active" id="tabCurl" data-tab="curl" role="tab">cURL targets</button><button class="tab" id="tabUrl" data-tab="url" role="tab">Single URL</button></div><div class="target-toolbar-meta"><span class="tiny-dot"></span> Local traffic only</div></div>
+
+          <div id="curlPane"><div class="list-toolbar"><div><div class="list-label">REQUEST DEFINITIONS</div><div class="list-caption">Paste complete cURL commands to preserve headers and bodies.</div></div><button id="addCurl" class="btn secondary small">＋ Add target</button></div><div id="curlList"></div></div>
+
+          <div id="urlPane" style="display:none"><div class="field url-field"><label for="urlInput">Website / endpoint URL</label><input id="urlInput" type="text" placeholder="https://your-server.com/api/endpoint" /><span class="field-caption">Use this for a fast health check or a focused endpoint load.</span></div><div class="config url-config"><div class="field"><label>Load type</label><select id="urlSubMode"><option value="concurrency" selected>Concurrent · N at a time, until total</option><option value="fixed">Fixed · send N total</option><option value="duration">Duration · N at a time, for a time</option></select></div><div class="field"><label>Concurrency</label><input id="urlConcurrency" type="number" min="1" value="50" /></div><div class="field" id="urlTotalWrap"><label>Total requests</label><input id="urlTotal" type="number" min="1" value="1000" /></div><div class="field" id="urlDurationWrap" style="display:none"><label>Duration (sec)</label><input id="urlDurationSec" type="number" min="1" value="30" /></div></div></div>
+
+          <div class="config traffic-config" id="curlConfig"><div class="field"><label>Fire mode</label><select id="mode"><option value="spike" selected>Spike · all at once</option><option value="bulk">Bulk · batches of N</option><option value="sequential">Sequential · one by one</option></select><span class="field-caption">Choose how pressure reaches the server.</span></div><div class="field" id="batchWrap" style="display:none"><label>Batch size</label><input id="batchSize" type="number" min="1" value="50" /></div><div class="field total"><div class="total-top"><span class="total-icon">↗</span><label>PLANNED REQUESTS</label></div><div id="totalCount" class="total-val">0</div><span class="field-caption">Across all targets</span></div></div>
+
+          <div class="guardrails-row"><div class="guardrails-title"><span class="guardrails-icon"><img src="assets/stress-mark.png" alt="" /></span><div><strong>Client guardrails</strong><span>Keep timeout behavior explicit and measurable.</span></div></div><div class="field timeout-field"><label for="timeout">Timeout limit (ms)</label><input id="timeout" type="number" min="100" value="30000" /></div><label class="toggle"><input id="autoTimeout" type="checkbox" checked /><span class="track"><span class="thumb"></span></span><span class="toggle-label">Auto-estimate from warm-up</span></label></div>
+
+          <div class="scheduler"><div class="sched-head"><div class="scheduler-title"><span class="scheduler-icon">◷</span><div><strong>Scheduler</strong><span>Automate recurring runs</span></div></div><span id="schedStatus" class="sched-status">OFF</span></div><div class="sched-row"><span class="sched-lbl">Run every</span><input id="schedEvery" type="number" min="1" value="5" /><select id="schedUnit"><option value="sec">seconds</option><option value="min" selected>minutes</option><option value="hour">hours</option></select><span class="sched-lbl">for</span><input id="schedTimes" type="number" min="0" value="0" title="0 = until stopped" /><span class="sched-lbl">runs <em>(0 = forever)</em></span><button id="schedStart" class="btn secondary small">Start schedule</button><button id="schedStop" class="btn danger small" disabled>Stop schedule</button></div></div>
+        </section>
+
+        <section class="results-grid">
+          <div class="panel history-panel" id="historySection"><div class="panel-head compact"><div class="panel-title"><span class="section-index">02</span><div><h2>Run history</h2><p class="hint">Your latest performance snapshots.</p></div></div><button id="clearHistory" class="btn secondary small">Clear all</button></div><div id="history" class="history"></div></div>
+          <div class="panel details-panel" id="detailsSection"><div class="panel-head compact"><div class="panel-title"><span class="section-index">03</span><div><h2>Run details</h2><p class="hint">Metrics, latency and request-level signal.</p></div></div><span class="detail-live"><span></span> LIVE VIEW</span></div><div id="details" class="details empty"><div class="empty-visual"><span>↗</span></div><strong>Nothing to inspect yet</strong><div>Run a test or select a snapshot from your history.</div></div></div>
+        </section>
+        <footer class="workspace-footer"><span>⌘R Run</span><span>Esc Stop</span><span class="footer-spacer"></span><span>Runs execute locally</span></footer>
+      </main>
+    </div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>
