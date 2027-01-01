@@ -1,6 +1,6 @@
 {
   "name": "electron-stress-lab",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Electron Stress Lab — a focused HTTP load tester for one or many cURLs",
   "main": "app/main.js",
   "author": "Tony Emad",
@@ -16,10 +16,10 @@
   "homepage": "https://github.com/Tony-Emad/Electron-Stress-Lab#readme",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --mac dmg --win nsis --linux AppImage deb",
-    "dist:mac": "electron-builder --mac dmg",
-    "dist:win": "electron-builder --win nsis",
-    "dist:linux": "electron-builder --linux AppImage deb"
+    "dist": "electron-builder --publish never --mac dmg --win nsis --linux AppImage deb",
+    "dist:mac": "electron-builder --publish never --mac dmg",
+    "dist:win": "electron-builder --publish never --win nsis",
+    "dist:linux": "electron-builder --publish never --linux AppImage deb"
   },
   "build": {
     "appId": "com.tonyemad.electron.stresslab2",
