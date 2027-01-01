@@ -32,4 +32,3 @@ npm run dist:linux
 - [ ] Renderer and main-process boundaries remain intact.
 - [ ] Documentation is updated when behavior or commands change.
 - [ ] The description includes platform-specific impact, if any.
-
