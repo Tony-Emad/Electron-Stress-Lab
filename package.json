@@ -1,0 +1,77 @@
+{
+  "name": "electron-stress-lab",
+  "version": "1.0.0",
+  "description": "Electron Stress Lab — a focused HTTP load tester for one or many cURLs",
+  "main": "app/main.js",
+  "author": "Tony Emad",
+  "license": "UNLICENSED",
+  "keywords": ["electron", "load-testing", "stress-testing", "api-testing", "curl", "developer-tools"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tony-Emad/Electron-Stress-Lab.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tony-Emad/Electron-Stress-Lab/issues"
+  },
+  "homepage": "https://github.com/Tony-Emad/Electron-Stress-Lab#readme",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac dmg --win nsis --linux AppImage deb",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist:win": "electron-builder --win nsis",
+    "dist:linux": "electron-builder --linux AppImage deb"
+  },
+  "build": {
+    "appId": "com.tonyemad.electron.stresslab2",
+    "productName": "Electron Stress Lab",
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "app/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/stress-mark.icns",
+      "identity": null
+    },
+    "dmg": {
+      "title": "Electron Stress Lab"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/stress-mark.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Electron Stress Lab"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Development",
+      "icon": "build/stress-mark.png",
+      "maintainer": "Tony Emad"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}
