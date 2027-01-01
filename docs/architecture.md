@@ -37,4 +37,3 @@ Run history is stored as JSON under Electron's `userData` directory. The reposit
 ## Packaging
 
 `electron-builder` packages the `app/` directory and `package.json`. Platform-specific icons live under `build/`. The packaging matrix is documented in [BUILDING.md](../BUILDING.md) and exercised by the GitHub Actions workflow on native runners.
-

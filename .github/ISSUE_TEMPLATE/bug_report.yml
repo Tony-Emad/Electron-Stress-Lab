@@ -40,4 +40,3 @@ body:
     attributes:
       label: Relevant logs or screenshots
       description: Redact secrets, tokens, private hostnames, and response bodies.
-
