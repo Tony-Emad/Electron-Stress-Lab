@@ -80,6 +80,34 @@ Pre-built native installers for **macOS**, **Windows**, and **Linux** are automa
 
 ---
 
+## 📈 Load Profiles & Generator Telemetry
+
+Single URL mode has four profiles for different test questions:
+
+| Profile | Behavior | Best for |
+| :--- | :--- | :--- |
+| **Concurrent** | Keeps N requests in flight until the total is reached. | Closed-loop concurrency checks |
+| **Fixed** | Sends a known total of requests. | Small repeatable samples |
+| **Duration** | Keeps N concurrent workers running for a time window. | Sustained closed-loop traffic |
+| **Arrival rate** | Schedules request starts at a fixed requests-per-second rate, independent of response completion. | Open-loop traffic and coordinated-omission-aware latency checks |
+
+For an arrival-rate run, open **Single URL**, choose **Arrival rate**, then set:
+
+- **Rate (RPS)** — the intended request start rate.
+- **Duration** — how long the scheduler should launch requests.
+- **Timeout** — the per-request response guardrail.
+
+The results view makes the difference between the target and the generator visible:
+
+- **Offered rate** is the requested schedule rate; **Throughput** is what completed over the run.
+- **Latency** is measured from the intended send time, not only from when the local process starts the socket.
+- **Schedule lag** shows how late the local scheduler started a request compared with its intended time.
+- **Generator health** reports the Electron main-process event-loop p95/max delay, helping identify when the load generator—not the API—is under pressure.
+
+All request execution stays in Electron's main process. The renderer is responsible for controls, progress, history, and result presentation.
+
+---
+
 ## ⌨️ Keyboard Shortcuts
 
 | Shortcut (macOS / Win-Linux) | Action |
