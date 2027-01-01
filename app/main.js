@@ -32,17 +32,19 @@ function saveHistory(list) {
 }
 
 function createWindow() {
+  const isMac = process.platform === 'darwin';
   win = new BrowserWindow({
-    width: 1180,
-    height: 860,
-    minWidth: 900,
-    minHeight: 640,
+    width: 1240,
+    height: 830,
+    minWidth: 920,
+    minHeight: 620,
     title: 'Electron Stress Lab',
-    backgroundColor: '#0a0d14',
+    backgroundColor: isMac ? '#00000000' : '#12151e',
     show: false,
-    // Keep the native macOS title bar separate from the app header. This
-    // prevents the traffic lights from overlapping the brand artwork.
-    titleBarStyle: undefined,
+    titleBarStyle: isMac ? 'hiddenInset' : 'default',
+    trafficLightPosition: isMac ? { x: 18, y: 17 } : undefined,
+    vibrancy: isMac ? 'under-window' : undefined,
+    visualEffectState: isMac ? 'active' : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -51,6 +53,28 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.once('ready-to-show', () => win.show());
+
+  // Native right-click context menu (Cut / Copy / Paste / Select All)
+  win.webContents.on('context-menu', (_event, params) => {
+    const items = [];
+    if (params.isEditable) {
+      items.push(
+        { role: 'undo', enabled: params.editFlags.canUndo },
+        { role: 'redo', enabled: params.editFlags.canRedo },
+        { type: 'separator' },
+        { role: 'cut', enabled: params.editFlags.canCut },
+        { role: 'copy', enabled: params.editFlags.canCopy },
+        { role: 'paste', enabled: params.editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      );
+    } else if (params.selectionText && params.selectionText.trim()) {
+      items.push({ role: 'copy' });
+    }
+    if (items.length) {
+      Menu.buildFromTemplate(items).popup({ window: win });
+    }
+  });
 }
 
 function sendMenuAction(action) {
@@ -58,37 +82,87 @@ function sendMenuAction(action) {
 }
 
 function buildApplicationMenu() {
+  const isMac = process.platform === 'darwin';
   const template = [
+    ...(isMac ? [{
+      label: app.name,
+      submenu: [
+        { label: 'About Electron Stress Lab', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Electron Stress Lab', message: 'Electron Stress Lab', detail: `Local HTTP load testing for APIs\nVersion ${app.getVersion()}` }) },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    }] : []),
     {
       label: 'File',
       submenu: [
-        { label: 'New test', accelerator: 'CmdOrCtrl+1', click: () => sendMenuAction('setup') },
+        { label: 'New Test', accelerator: 'CmdOrCtrl+1', click: () => sendMenuAction('setup') },
         { type: 'separator' },
-        { role: 'close' },
-        ...(process.platform === 'darwin' ? [{ role: 'quit' }] : []),
+        isMac ? { role: 'close' } : { role: 'quit' },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        ...(isMac ? [
+          { role: 'pasteAndMatchStyle' },
+          { role: 'delete' },
+          { role: 'selectAll' },
+        ] : [
+          { role: 'delete' },
+          { type: 'separator' },
+          { role: 'selectAll' },
+        ]),
       ],
     },
     {
       label: 'Run',
       submenu: [
-        { label: 'Run load test', accelerator: 'CmdOrCtrl+R', click: () => sendMenuAction('run') },
-        { label: 'Stop current run', accelerator: 'Escape', click: () => sendMenuAction('stop') },
+        { label: 'Run Load Test', accelerator: 'CmdOrCtrl+R', click: () => sendMenuAction('run') },
+        { label: 'Stop Current Run', accelerator: 'CmdOrCtrl+.', click: () => sendMenuAction('stop') },
       ],
     },
     {
       label: 'View',
       submenu: [
-        { label: 'Run history', accelerator: 'CmdOrCtrl+2', click: () => sendMenuAction('history') },
-        { label: 'Run details', accelerator: 'CmdOrCtrl+3', click: () => sendMenuAction('details') },
+        { label: 'Toggle Sidebar', accelerator: 'CmdOrCtrl+\\', click: () => sendMenuAction('toggleSidebar') },
         { type: 'separator' },
-        { role: 'reload' },
+        { label: 'Focus Composer', accelerator: 'CmdOrCtrl+1', click: () => sendMenuAction('setup') },
+        { label: 'Focus History', accelerator: 'CmdOrCtrl+2', click: () => sendMenuAction('history') },
+        { label: 'Focus Results', accelerator: 'CmdOrCtrl+3', click: () => sendMenuAction('details') },
+        { type: 'separator' },
+        { role: 'forceReload' },
         { role: 'toggleDevTools' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        ...(isMac ? [
+          { type: 'separator' },
+          { role: 'front' },
+        ] : [
+          { role: 'close' },
+        ]),
       ],
     },
     {
       label: 'Help',
       submenu: [
-        { label: 'About Electron Stress Lab', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Electron Stress Lab', message: 'Electron Stress Lab', detail: 'Local HTTP load testing for APIs\nVersion 1.0.0' }) },
+        { label: 'About Electron Stress Lab', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Electron Stress Lab', message: 'Electron Stress Lab', detail: `Local HTTP load testing for APIs\nVersion ${app.getVersion()}` }) },
       ],
     },
   ];

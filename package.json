@@ -1,6 +1,6 @@
 {
   "name": "electron-stress-lab",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Electron Stress Lab — a focused HTTP load tester for one or many cURLs",
   "main": "app/main.js",
   "author": "Tony Emad",
