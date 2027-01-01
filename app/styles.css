@@ -1076,6 +1076,9 @@ select:focus {
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
+.kpi-strip.arrival-kpis {
+  grid-template-columns: repeat(5, 1fr);
+}
 
 .kpi-cell {
   padding: 10px 12px;
@@ -1227,6 +1230,67 @@ select:focus {
   background: rgba(251, 113, 133, 0.09);
 }
 .code-pill.bad strong { color: var(--red); }
+
+/* Generator health telemetry */
+.generator-telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rim-mid);
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.07), rgba(255, 255, 255, 0.025));
+}
+.generator-telemetry.warn {
+  border-color: rgba(251, 191, 36, 0.38);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.1), rgba(255, 255, 255, 0.025));
+}
+.telemetry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.telemetry-badge {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  color: var(--green);
+  background: rgba(52, 211, 153, 0.1);
+}
+.telemetry-badge.warn {
+  border-color: rgba(251, 191, 36, 0.35);
+  color: var(--amber);
+  background: rgba(251, 191, 36, 0.1);
+}
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.telemetry-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.telemetry-grid span {
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+.telemetry-grid strong {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.telemetry-note {
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
 
 /* Glass Request Table */
 .table-section {

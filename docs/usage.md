@@ -14,6 +14,7 @@ Use **Single URL** for a focused endpoint check. Select the load type that match
 - **Fixed** sends a known total number of requests.
 - **Concurrency** keeps a chosen number of requests in flight until the total is reached.
 - **Duration** keeps the selected concurrency running for a time window.
+- **Arrival rate** schedules request starts at a fixed requests-per-second rate for a time window. It is open-loop: a slow response does not make the scheduler wait before launching the next request.
 
 ## 2. Shape the traffic
 
@@ -39,6 +40,7 @@ After completion:
 
 - **Run history** keeps local snapshots for comparison.
 - **Run details** shows totals, success rate, throughput, average latency, and p50/p90/p95/p99 values.
+- **Generator health** shows the main-process event-loop delay. Arrival-rate runs also show schedule lag, so you can distinguish API latency from local generator pressure.
 - The request table shows status, duration, method, and response preview for individual rows.
 
 ## 5. Repeat or schedule

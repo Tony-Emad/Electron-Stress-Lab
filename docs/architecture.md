@@ -27,7 +27,9 @@ User input
 ## Load modes
 
 - cURL mode supports `sequential`, `bulk`, and `spike` execution.
-- URL mode supports `fixed`, `concurrency`, and `duration` runs.
+- URL mode supports `fixed`, `concurrency`, `duration`, and open-loop `arrival_rate` runs.
+- Arrival-rate rows retain the intended schedule time, actual request start time, queue delay, and total latency from the intended send time.
+- URL runs record `perf_hooks.monitorEventLoopDelay()` telemetry from the Electron main process alongside API percentiles.
 - Baseline and live request paths remain in the engine for explicit internal workflows.
 
 ## Persistence
