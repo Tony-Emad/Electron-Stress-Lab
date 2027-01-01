@@ -1,47 +1,101 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const el = (tag, cls, html) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  return e;
+};
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (n) => (Number(n) || 0).toLocaleString();
 
 let running = false;
 let activeId = null;
-let repeatActive = false;   // repeat-until-stopped loop is on
-let repeatStop = false;     // user asked to stop the loop
+let repeatActive = false;
+let repeatStop = false;
+let currentTab = 'curl';
+let toastTimer = null;
+
+// ---- native toast (replaces browser alert) ---------------------------
+function showToast(message, isError = false) {
+  const node = $('toast');
+  if (!node) return;
+  node.textContent = message;
+  node.className = 'native-toast show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.classList.remove('show'); }, 3200);
+}
 
 // ---- cURL rows -------------------------------------------------------
+function renumberCurlRows() {
+  const rows = $('curlList').children;
+  for (let i = 0; i < rows.length; i++) {
+    const idx = rows[i].querySelector('.curl-index');
+    if (idx) idx.textContent = `#${i + 1}`;
+  }
+}
+
 function addCurlRow(curl = '', count = 100) {
   const row = el('div', 'curl-row');
   row.innerHTML = `
-    <div class="row-top">
-      <span class="curl-tag">cURL</span>
-      <button class="rm">remove</button>
-    </div>
-    <textarea placeholder="curl 'https://your-server/endpoint' -H 'Authorization: ...'">${esc(curl)}</textarea>
-    <div class="count">
-      <span class="curl-tag">Requests</span>
-      <input type="number" min="1" value="${count}" class="cnt" />
+    <div class="curl-row-bar">
+      <span class="curl-index">#1</span>
       <span class="curl-detect" aria-live="polite"></span>
-    </div>`;
+      <span class="curl-bar-spacer"></span>
+      <label class="curl-count-wrap">
+        <span>Requests</span>
+        <input type="number" min="1" value="${count}" class="cnt" />
+      </label>
+      <button class="rm" title="Remove target" aria-label="Remove target">×</button>
+    </div>
+    <textarea spellcheck="false" placeholder="curl 'https://api.example.com/endpoint' -H 'Authorization: Bearer ...'">${esc(curl)}</textarea>`;
+
   const ta = row.querySelector('textarea');
   const detect = row.querySelector('.curl-detect');
+
   const refreshDetect = async () => {
     const text = ta.value.trim();
-    if (!text) { detect.textContent = ''; detect.className = 'curl-detect'; return; }
+    if (!text) {
+      detect.textContent = '';
+      detect.className = 'curl-detect';
+      return;
+    }
     try {
       const r = await window.api.inspectCurl(text);
-      if (!r.ok) { detect.textContent = '⚠ ' + r.error; detect.className = 'curl-detect warn'; return; }
-      const bodyPart = r.hasBody ? ` · body ${r.bodyBytes}B${r.contentType ? ' (' + r.contentType.split(';')[0] + ')' : ''}` : '';
+      if (!r.ok) {
+        detect.textContent = r.error;
+        detect.className = 'curl-detect warn';
+        return;
+      }
+      const bodyPart = r.hasBody
+        ? ` · ${r.bodyBytes}B${r.contentType ? ' ' + r.contentType.split(';')[0] : ''}`
+        : '';
       detect.textContent = `${r.method}${bodyPart}`;
       detect.className = 'curl-detect ' + (r.method === 'GET' || r.method === 'HEAD' ? 'read' : 'write');
-    } catch { detect.textContent = ''; }
+    } catch {
+      detect.textContent = '';
+    }
   };
+
   row.querySelector('.rm').onclick = () => {
-    if ($('curlList').children.length > 1) { row.remove(); recalcTotal(); }
+    if ($('curlList').children.length > 1) {
+      row.remove();
+      renumberCurlRows();
+      recalcTotal();
+    } else {
+      ta.value = '';
+      refreshDetect();
+      recalcTotal();
+    }
   };
   row.querySelector('.cnt').oninput = recalcTotal;
-  ta.oninput = () => { recalcTotal(); refreshDetect(); };
+  ta.oninput = () => {
+    recalcTotal();
+    refreshDetect();
+  };
+
   $('curlList').appendChild(row);
+  renumberCurlRows();
   recalcTotal();
   refreshDetect();
 }
@@ -57,8 +111,21 @@ function readTargets() {
 }
 
 function recalcTotal() {
+  if (currentTab === 'url') {
+    const sub = $('urlSubMode').value;
+    if (sub === 'duration') {
+      const sec = parseInt($('urlDurationSec').value, 10) || 30;
+      const conc = parseInt($('urlConcurrency').value, 10) || 50;
+      $('statusPlanned').textContent = `${conc} concurrent · ${sec}s`;
+    } else {
+      const total = parseInt($('urlTotal').value, 10) || 0;
+      $('statusPlanned').textContent = `${fmt(total)} planned`;
+    }
+    return;
+  }
   const total = readTargets().reduce((a, t) => a + t.count, 0);
   $('totalCount').textContent = fmt(total);
+  $('statusPlanned').textContent = `${fmt(total)} planned`;
 }
 
 // ---- state -----------------------------------------------------------
@@ -68,15 +135,17 @@ function setState(s, text) {
   n.querySelector('.state-text').textContent = text || (s[0].toUpperCase() + s.slice(1));
 }
 
-let currentTab = 'curl';
-
 function buildOpts() {
   const timeout = parseInt($('timeout').value, 10) || 30000;
   const auto = $('autoTimeout').checked;
 
   if (currentTab === 'url') {
     const url = $('urlInput').value.trim();
-    if (!url) { alert('Enter a website / endpoint URL'); return null; }
+    if (!url) {
+      showToast('Enter an endpoint URL first.', true);
+      $('urlInput').focus();
+      return null;
+    }
     return {
       mode: 'url',
       url,
@@ -90,7 +159,12 @@ function buildOpts() {
   }
 
   const targets = readTargets();
-  if (!targets.length) { alert('Add at least one cURL'); return null; }
+  if (!targets.length) {
+    showToast('Paste at least one cURL command to run.', true);
+    const firstTa = $('curlList').querySelector('textarea');
+    if (firstTa) firstTa.focus();
+    return null;
+  }
   return {
     targets,
     mode: $('mode').value,
@@ -100,14 +174,12 @@ function buildOpts() {
   };
 }
 
-// Put the controls back to the idle, ready-to-run state.
 function resetButtons() {
   $('runBtn').disabled = false;
   $('stopBtn').disabled = true;
   $('progress').classList.remove('show');
 }
 
-// Click handler: start one run, or a repeat loop if the toggle is on.
 async function startRun() {
   if (running) return;
   if ($('repeatRun').checked) {
@@ -118,15 +190,64 @@ async function startRun() {
       n += 1;
       await run(null, n);
       if (repeatStop) break;
-      // tiny gap so the UI can breathe and Stop can register
       await new Promise((res) => setTimeout(res, 300));
     }
     repeatActive = false;
     setState('idle', 'Idle');
-    resetButtons();   // loop ended → re-enable Run, disable Stop
+    resetButtons();
   } else {
     await run();
   }
+}
+
+let liveElapsedTimer = null;
+let liveStartedMs = 0;
+
+function renderRunningView(opts, repeatIndex) {
+  const d = $('details');
+  d.className = 'details-body empty';
+  const targetLabel = opts.mode === 'url'
+    ? opts.url
+    : (opts.targets?.[0]?.curl || '').match(/https?:\/\/[^\s'"]+/)?.[0] || 'cURL target';
+  const modeLabel = opts.mode === 'url' ? `URL · ${opts.sub_mode}` : opts.mode;
+
+  $('detailsSubtitle').textContent = shortUrl(targetLabel);
+  $('detailsMeta').innerHTML = `<span class="meta-chip accent">${esc(modeLabel)}</span><span class="meta-chip">Running</span>`;
+
+  d.innerHTML = `
+    <div class="live-run-view">
+      <div class="live-run-top">
+        <div class="live-spinner"></div>
+        <div class="live-run-titles">
+          <div id="livePhase" class="live-run-phase">${opts.auto_timeout ? 'Warm-up probe…' : 'Sending requests…'}${repeatIndex ? ` (#${repeatIndex})` : ''}</div>
+          <div class="live-run-target">${esc(shortUrl(targetLabel))}</div>
+        </div>
+        <span id="liveElapsed" class="live-elapsed">0.0s</span>
+      </div>
+      <div class="live-bar-track"><div id="liveProgressBar" class="live-bar-fill indeterminate"></div></div>
+      <div class="live-run-meta">
+        <span id="liveProgressText">${opts.auto_timeout ? 'Measuring baseline latency…' : 'Launching requests…'}</span>
+        <span>Press Esc or Stop to cancel</span>
+      </div>
+      <div id="liveHint" class="live-run-hint">Waiting on server response… If this is a streaming/SSE endpoint (like live-events), it stays open until the timeout (${fmt(opts.request_timeout_ms)}ms). You can lower Timeout or disable Auto-estimate.</div>
+    </div>`;
+
+  liveStartedMs = Date.now();
+  clearInterval(liveElapsedTimer);
+  liveElapsedTimer = setInterval(() => {
+    const sec = (Date.now() - liveStartedMs) / 1000;
+    const elTime = $('liveElapsed');
+    if (elTime) elTime.textContent = sec.toFixed(1) + 's';
+    if (sec >= 5) {
+      const hint = $('liveHint');
+      if (hint) hint.classList.add('show');
+    }
+  }, 100);
+}
+
+function stopLiveTimer() {
+  clearInterval(liveElapsedTimer);
+  liveElapsedTimer = null;
 }
 
 async function run(optsOverride, repeatIndex) {
@@ -136,66 +257,116 @@ async function run(optsOverride, repeatIndex) {
   running = true;
   $('runBtn').disabled = true;
   $('stopBtn').disabled = false;
-  const label = (opts.auto_timeout ? 'Probing…' : 'Running…') + (repeatIndex ? ` (run ${repeatIndex})` : '');
+  const label = (opts.auto_timeout ? 'Probing…' : 'Running…') + (repeatIndex ? ` (#${repeatIndex})` : '');
   setState(opts.auto_timeout ? 'warmup' : 'running', label);
   $('progress').classList.add('show');
   $('progressBar').style.width = '0%';
-  $('progressText').textContent = opts.auto_timeout ? 'Measuring server latency…' : '0%';
+  $('progressText').textContent = opts.auto_timeout ? 'Warm-up probe…' : '0%';
+  renderRunningView(opts, repeatIndex);
 
   try {
     const r = await window.api.run(opts);
-    if (!r) { setState('idle', 'Idle'); return; }
+    stopLiveTimer();
+    if (!r) {
+      setState('idle', 'Idle');
+      emptyDetails();
+      return;
+    }
     activeId = r.id;
     await refreshHistory();
     renderDetails(r);
-    setState('done', repeatActive && !repeatStop ? `Run ${repeatIndex} done — repeating…` : 'Done');
+    setState('done', repeatActive && !repeatStop ? `Run #${repeatIndex} done — repeating…` : 'Done');
   } catch (e) {
+    stopLiveTimer();
     setState('idle', 'Idle');
-    if (!repeatActive) alert('Run failed: ' + (e?.message || e));
+    emptyDetails();
+    if (!repeatActive) showToast('Run failed: ' + (e?.message || e), true);
   } finally {
+    stopLiveTimer();
     running = false;
-    // Keep buttons locked only while a repeat loop is still going (not stopping).
     const loopContinuing = repeatActive && !repeatStop;
     $('runBtn').disabled = loopContinuing;
     $('stopBtn').disabled = !loopContinuing;
-    setTimeout(() => { if (!loopContinuing) $('progress').classList.remove('show'); }, 900);
+    setTimeout(() => {
+      if (!loopContinuing) $('progress').classList.remove('show');
+    }, 900);
   }
 }
 
 // ---- history ---------------------------------------------------------
-function rateClass(r) { return r >= 99 ? 'good' : r >= 80 ? 'mid' : 'bad'; }
+function rateClass(r) {
+  return r >= 99 ? 'good' : r >= 80 ? 'mid' : 'bad';
+}
+
+function shortUrl(raw) {
+  if (!raw) return '—';
+  try {
+    const u = new URL(raw);
+    return u.host + (u.pathname === '/' ? '' : u.pathname);
+  } catch {
+    return raw;
+  }
+}
+
+function shortTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function methodClass(m) {
+  const u = String(m || 'GET').toUpperCase();
+  if (u === 'GET' || u === 'HEAD') return 'm-get';
+  if (u === 'POST') return 'm-post';
+  if (u === 'PUT' || u === 'PATCH') return 'm-put';
+  if (u === 'DELETE') return 'm-delete';
+  return '';
+}
 
 async function refreshHistory() {
   const list = await window.api.historyList();
   const box = $('history');
+  $('historyCount').textContent = String(list.length);
   box.innerHTML = '';
+
   if (!list.length) {
-    box.innerHTML = '<div class="history-empty"><div class="history-empty-icon">↗</div><strong>No runs yet</strong><span>Your completed load tests will appear here.</span></div>';
+    box.innerHTML = '<div class="history-empty"><strong>No runs yet</strong>Completed runs appear here.</div>';
     return;
   }
+
   for (const r of list) {
     const s = r.summary || {};
     const c = r.config || {};
     const req = c.request || {};
+    const m = req.method || 'GET';
     const row = el('div', 'hist-row' + (r.id === activeId ? ' active' : ''));
     row.innerHTML = `
       <div class="hist-top">
-        <span class="hist-method">${esc(req.method || '')} ${esc((req.url || '').slice(0, 44))}</span>
+        <span class="hist-method"><span class="method-tag ${methodClass(m)}">${esc(m)}</span>${esc(shortUrl(req.url))}</span>
         <span class="rate ${rateClass(s.success_rate)}">${s.success_rate ?? 0}%</span>
       </div>
       <div class="hist-meta">
-        <span>${fmt(s.total_requests)} req · ${esc(c.mode || '')}</span>
-        <span>p95 ${s.latency_ms?.p95 ?? 0}ms · ${s.throughput_rps ?? 0} rps</span>
+        <span>${fmt(s.total_requests)} req · p95 ${s.latency_ms?.p95 ?? 0}ms</span>
+        <span>${s.throughput_rps ?? 0} rps</span>
       </div>
-      <div class="hist-meta"><span>${new Date(r.started_at).toLocaleString()}</span><button class="hist-del">delete</button></div>`;
+      <div class="hist-meta">
+        <span class="hist-time">${shortTime(r.started_at)} · ${esc(c.mode || '')}</span>
+        <button class="hist-del" title="Delete run">Delete</button>
+      </div>`;
+
     row.onclick = (ev) => {
       if (ev.target.classList.contains('hist-del')) return;
-      activeId = r.id; renderDetails(r); refreshHistory();
+      activeId = r.id;
+      renderDetails(r);
+      refreshHistory();
     };
     row.querySelector('.hist-del').onclick = async (ev) => {
       ev.stopPropagation();
       await window.api.historyDelete(r.id);
-      if (activeId === r.id) { activeId = null; emptyDetails(); }
+      if (activeId === r.id) {
+        activeId = null;
+        emptyDetails();
+      }
       refreshHistory();
     };
     box.appendChild(row);
@@ -203,9 +374,18 @@ async function refreshHistory() {
 }
 
 function emptyDetails() {
+  $('detailsSubtitle').textContent = '';
+  $('detailsMeta').innerHTML = '';
   const d = $('details');
-  d.className = 'details empty';
-  d.innerHTML = '<div class="empty-visual"><span>↗</span></div><strong>Nothing to inspect yet</strong><div>Run a test or select a snapshot from your history.</div>';
+  d.className = 'details-body empty';
+  d.innerHTML = `
+    <div class="empty-state">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+      </svg>
+      <div class="empty-title">No Run Selected</div>
+      <div class="empty-sub">Press ⌘R to run a load test, or choose a run from History.</div>
+    </div>`;
 }
 
 // ---- details ---------------------------------------------------------
@@ -215,72 +395,109 @@ function renderDetails(r) {
   const lat = s.latency_ms || {};
   const t = c.timeout || {};
   const d = $('details');
-  d.className = 'details';
-
-  const timeoutBadge = t.auto
-    ? `<span class="badge accent">timeout: auto ${fmt(c.request_timeout_ms)}ms (baseline ${fmt(t.baselineMs)}ms, cap ${fmt(t.hard_cap_ms)}ms)</span>`
-    : `<span class="badge">timeout: ${fmt(c.request_timeout_ms)}ms</span>`;
+  d.className = 'details-body';
 
   const targets = (c.targets || [c.request]).filter(Boolean);
-  const targetLines = targets.map((x) =>
-    `<div class="target-line">${esc(x.method || '')} ${esc(x.url || '')} × ${fmt(x.count)}</div>`).join('');
+  const firstTarget = targets[0];
+  $('detailsSubtitle').textContent = firstTarget
+    ? `${firstTarget.method || ''} ${shortUrl(firstTarget.url)}${targets.length > 1 ? ` (+${targets.length - 1})` : ''}`
+    : '';
+
+  const modeLabel = c.mode === 'url' ? `URL · ${c.sub_mode || ''}` : (c.mode || '');
+  const timeoutChip = t.auto
+    ? `<span class="meta-chip accent" title="Baseline ${fmt(t.baselineMs)}ms · Cap ${fmt(t.hard_cap_ms)}ms">auto timeout ${fmt(c.request_timeout_ms)}ms</span>`
+    : `<span class="meta-chip">timeout ${fmt(c.request_timeout_ms)}ms</span>`;
+
+  $('detailsMeta').innerHTML = `
+    <span class="meta-chip accent">${esc(modeLabel)}</span>
+    ${c.batch_size ? `<span class="meta-chip">batch ${c.batch_size}</span>` : ''}
+    ${c.concurrency ? `<span class="meta-chip">conc ${fmt(c.concurrency)}</span>` : ''}
+    ${c.duration_ms ? `<span class="meta-chip">${fmt(Math.round(c.duration_ms / 1000))}s</span>` : ''}
+    ${timeoutChip}
+    <span class="meta-chip">parallel ${c.max_parallel ?? '—'}</span>
+    ${r.cancelled ? '<span class="meta-chip bad">Cancelled</span>' : ''}`;
+
+  const targetLines = targets.length > 1
+    ? `<div class="target-summary selectable">${targets.map((x) => `<div class="target-line">${esc(x.method || '')} ${esc(x.url || '')} × ${fmt(x.count)}</div>`).join('')}</div>`
+    : '';
+
+  const maxLat = Math.max(1, Number(lat.max) || 1);
+  const latCells = ['min', 'avg', 'p50', 'p90', 'p95', 'p99', 'max'].map((k) => {
+    const val = Number(lat[k]) || 0;
+    const pct = Math.min(100, Math.round((val / maxLat) * 100));
+    return `
+      <div class="lat-cell">
+        <span class="lat-k">${k}</span>
+        <span class="lat-v">${fmt(val)}<span class="kpi-unit">ms</span></span>
+        <div class="lat-bar"><span style="width:${pct}%"></span></div>
+      </div>`;
+  }).join('');
 
   const rows = (r.requests || []).slice(0, 500).map((x) => `
     <tr>
       <td>${x.index}</td>
       <td class="${x.ok ? 's-ok' : 's-bad'}">${x.status || (x.error_kind || 'err')}</td>
       <td>${x.duration_ms} ms</td>
-      <td>${(x.content_type || '').split(';')[0]}</td>
-      <td>${x.error_message ? esc(x.error_message) : ''}</td>
+      <td>${esc((x.content_type || '').split(';')[0])}</td>
+      <td class="selectable">${x.error_message ? esc(x.error_message) : ''}</td>
     </tr>`).join('');
 
+  const srClass = s.success_rate >= 99 ? 'ok' : s.success_rate >= 80 ? 'warn' : 'bad';
+
   d.innerHTML = `
-    <div class="badges">
-      <span class="badge accent">mode: ${esc(c.mode === 'url' ? 'URL · ' + (c.sub_mode || '') : c.mode || '')}</span>
-      ${c.batch_size ? `<span class="badge">batch: ${c.batch_size}</span>` : ''}
-      ${c.concurrency ? `<span class="badge">concurrency: ${fmt(c.concurrency)}</span>` : ''}
-      ${c.duration_ms ? `<span class="badge">duration: ${fmt(Math.round(c.duration_ms / 1000))}s</span>` : ''}
-      ${timeoutBadge}
-      <span class="badge">parallel: ${c.max_parallel ?? '—'}</span>
-      ${r.cancelled ? '<span class="badge bad">cancelled</span>' : ''}
-    </div>
     ${targetLines}
-    <div class="stat-grid">
-      <div class="stat"><div class="k">Success rate</div><div class="v ${s.success_rate >= 99 ? 'ok' : s.success_rate < 80 ? 'bad' : ''}">${s.success_rate ?? 0}%</div></div>
-      <div class="stat"><div class="k">Total</div><div class="v">${fmt(s.total_requests)}</div></div>
-      <div class="stat"><div class="k">Failed</div><div class="v ${s.failed_requests ? 'bad' : ''}">${fmt(s.failed_requests)}</div></div>
-      <div class="stat"><div class="k">Throughput</div><div class="v">${s.throughput_rps ?? 0}<span class="unit"> rps</span></div></div>
+    <div class="kpi-strip">
+      <div class="kpi-cell">
+        <div class="kpi-label">Success Rate</div>
+        <div class="kpi-val ${srClass}">${s.success_rate ?? 0}<span class="kpi-unit">%</span></div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Requests</div>
+        <div class="kpi-val">${fmt(s.total_requests)}<span class="kpi-unit">${s.failed_requests ? ` (${fmt(s.failed_requests)} failed)` : ''}</span></div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Throughput</div>
+        <div class="kpi-val">${s.throughput_rps ?? 0}<span class="kpi-unit">rps</span></div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Elapsed</div>
+        <div class="kpi-val">${fmt(s.elapsed_ms ?? 0)}<span class="kpi-unit">ms</span></div>
+      </div>
     </div>
-    <div class="section-title">Latency (ms)</div>
-    <div class="lat-grid">
-      ${['min', 'avg', 'p50', 'p90', 'p95', 'p99', 'max'].map((k) => `<div class="lat"><div class="k">${k}</div><div class="v">${lat[k] ?? 0}</div></div>`).join('')}
+
+    <div class="metrics-split">
+      <div class="lat-strip">${latCells}</div>
+      <div class="status-pills">
+        <span class="code-pill ok">2xx <strong>${fmt(s.status_2xx ?? 0)}</strong></span>
+        <span class="code-pill">3xx <strong>${fmt(s.status_3xx ?? 0)}</strong></span>
+        <span class="code-pill ${s.status_4xx ? 'warn' : ''}">4xx <strong>${fmt(s.status_4xx ?? 0)}</strong></span>
+        <span class="code-pill ${s.status_5xx ? 'bad' : ''}">5xx <strong>${fmt(s.status_5xx ?? 0)}</strong></span>
+        <span class="code-pill ${s.timeout_count ? 'bad' : ''}">Timeouts <strong>${fmt(s.timeout_count ?? 0)}</strong></span>
+        <span class="code-pill ${s.network_error_count ? 'bad' : ''}">Net Err <strong>${fmt(s.network_error_count ?? 0)}</strong></span>
+      </div>
     </div>
-    <div class="badges">
-      <span class="badge">2xx: ${s.status_2xx ?? 0}</span>
-      <span class="badge">3xx: ${s.status_3xx ?? 0}</span>
-      <span class="badge">4xx: ${s.status_4xx ?? 0}</span>
-      <span class="badge">5xx: ${s.status_5xx ?? 0}</span>
-      <span class="badge">timeouts: ${s.timeout_count ?? 0}</span>
-      <span class="badge">net err: ${s.network_error_count ?? 0}</span>
-      <span class="badge">elapsed: ${s.elapsed_ms ?? 0}ms</span>
-    </div>
-    <div class="section-title">Requests (first 500)</div>
-    <div class="rows">
-      <table>
-        <thead><tr><th>#</th><th>Status</th><th>Time</th><th>Type</th><th>Error</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="5">No detail rows kept.</td></tr>'}</tbody>
-      </table>
+
+    <div class="table-section">
+      <div class="section-label">Requests (first 500)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Status</th><th>Time</th><th>Content-Type</th><th>Error</th></tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="5">No detail rows kept.</td></tr>'}</tbody>
+        </table>
+      </div>
     </div>`;
 }
 
-// ---- scheduler (cron-like repeat) ------------------------------------
+// ---- scheduler -------------------------------------------------------
 let scheduleTimer = null;
 let scheduleRunsLeft = 0;
 
 function startSchedule() {
   const every = Math.max(1, parseInt($('schedEvery').value, 10) || 60);
   const unit = $('schedUnit').value;
-  const times = parseInt($('schedTimes').value, 10) || 0; // 0 = forever
+  const times = parseInt($('schedTimes').value, 10) || 0;
   const intervalMs = every * (unit === 'min' ? 60000 : unit === 'hour' ? 3600000 : 1000);
   const opts = buildOpts();
   if (!opts) return;
@@ -290,92 +507,239 @@ function startSchedule() {
     if (!running) await run(buildOpts());
     if (scheduleRunsLeft > 0) {
       scheduleRunsLeft -= 1;
-      if (scheduleRunsLeft <= 0) { stopSchedule(); return; }
+      if (scheduleRunsLeft <= 0) {
+        stopSchedule();
+        return;
+      }
     }
   };
   stopSchedule(true);
-  tick(); // fire immediately
+  tick();
   scheduleTimer = setInterval(tick, intervalMs);
   $('schedStart').disabled = true;
   $('schedStop').disabled = false;
-  $('schedStatus').textContent = `Scheduled every ${every} ${unit}${times ? `, ${times} runs` : ', until stopped'}`;
+  const badge = $('schedStatus');
+  badge.textContent = `Every ${every} ${unit}${times ? ` · ${times} runs` : ''}`;
+  badge.classList.add('active');
 }
 
 function stopSchedule(silent) {
-  if (scheduleTimer) { clearInterval(scheduleTimer); scheduleTimer = null; }
+  if (scheduleTimer) {
+    clearInterval(scheduleTimer);
+    scheduleTimer = null;
+  }
   $('schedStart').disabled = false;
   $('schedStop').disabled = true;
-  if (!silent) $('schedStatus').textContent = 'Scheduler stopped';
+  const badge = $('schedStatus');
+  badge.classList.remove('active');
+  if (!silent) badge.textContent = 'Off';
+}
+
+// ---- sidebar & draggable vertical split ------------------------------
+function toggleSidebar() {
+  const collapsed = $('sidebar').classList.toggle('collapsed');
+  try { localStorage.setItem('sl_sidebar_collapsed', collapsed ? '1' : '0'); } catch {}
+}
+
+function initSplitPane() {
+  const handle = $('splitHandle');
+  const topPane = $('setupSection');
+  const container = $('mainSplit');
+
+  try {
+    const saved = parseFloat(localStorage.getItem('sl_split_pct'));
+    if (saved >= 20 && saved <= 75) topPane.style.height = saved + '%';
+  } catch {}
+
+  let dragging = false;
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    dragging = true;
+    handle.classList.add('dragging');
+    document.body.style.cursor = 'row-resize';
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const rect = container.getBoundingClientRect();
+    const pct = ((e.clientY - rect.top) / rect.height) * 100;
+    const clamped = Math.max(22, Math.min(75, pct));
+    topPane.style.height = clamped + '%';
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove('dragging');
+    document.body.style.cursor = '';
+    try { localStorage.setItem('sl_split_pct', parseFloat(topPane.style.height) || 46); } catch {}
+  });
+
+  handle.addEventListener('dblclick', () => {
+    topPane.style.height = '46%';
+    try { localStorage.setItem('sl_split_pct', '46'); } catch {}
+  });
 }
 
 // ---- wire ------------------------------------------------------------
+$('toggleSidebarBtn').onclick = toggleSidebar;
 $('addCurl').onclick = () => addCurlRow('', 100);
 $('runBtn').onclick = () => startRun();
 $('stopBtn').onclick = () => {
   repeatStop = true;
   window.api.stop();
   setState('idle', 'Stopping…');
-  // If nothing is mid-flight (e.g. between loop runs), unlock now.
-  if (!running) { repeatActive = false; resetButtons(); setState('idle', 'Idle'); }
+  if (!running) {
+    repeatActive = false;
+    resetButtons();
+    setState('idle', 'Idle');
+  }
 };
 
-// Tab switch: cURL targets vs. Website URL
 function setTab(tab) {
   currentTab = tab;
   $('tabCurl').classList.toggle('active', tab === 'curl');
   $('tabUrl').classList.toggle('active', tab === 'url');
+  $('tabCurl').setAttribute('aria-selected', String(tab === 'curl'));
+  $('tabUrl').setAttribute('aria-selected', String(tab === 'url'));
   $('curlPane').style.display = tab === 'curl' ? '' : 'none';
   $('urlPane').style.display = tab === 'url' ? '' : 'none';
+  const activePane = tab === 'curl' ? $('curlPane') : $('urlPane');
+  activePane.classList.remove('pane-enter');
+  void activePane.offsetWidth;
+  activePane.classList.add('pane-enter');
   $('curlConfig').style.display = tab === 'curl' ? '' : 'none';
+  $('inspectorDivider').style.display = tab === 'curl' ? '' : 'none';
+  recalcTotal();
 }
 $('tabCurl').onclick = () => setTab('curl');
 $('tabUrl').onclick = () => setTab('url');
 
-// URL load-type toggles which inputs show
 $('urlSubMode').onchange = () => {
   const m = $('urlSubMode').value;
   $('urlTotalWrap').style.display = (m === 'fixed' || m === 'concurrency') ? '' : 'none';
   $('urlDurationWrap').style.display = m === 'duration' ? '' : 'none';
+  recalcTotal();
 };
-$('clearHistory').onclick = async () => { if (confirm('Clear all history?')) { await window.api.historyClear(); activeId = null; emptyDetails(); refreshHistory(); } };
-$('mode').onchange = () => { $('batchWrap').style.display = $('mode').value === 'bulk' ? 'flex' : 'none'; };
-$('autoTimeout').onchange = () => { $('timeout').disabled = false; };
-if ($('schedStart')) { $('schedStart').onclick = startSchedule; $('schedStop').onclick = () => stopSchedule(); }
+$('urlTotal').oninput = recalcTotal;
+$('urlConcurrency').oninput = recalcTotal;
+$('urlDurationSec').oninput = recalcTotal;
 
-// Native-feeling workspace navigation and menu shortcuts.
-function focusSection(id, navId) {
-  const section = $(id);
-  if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.querySelectorAll('.nav-item').forEach((item) => item.classList.toggle('active', item.id === navId));
+let clearConfirmTimer = null;
+$('clearHistory').onclick = async () => {
+  const btn = $('clearHistory');
+  if (btn.dataset.confirm !== '1') {
+    btn.dataset.confirm = '1';
+    btn.textContent = 'Confirm?';
+    clearTimeout(clearConfirmTimer);
+    clearConfirmTimer = setTimeout(() => {
+      btn.dataset.confirm = '';
+      btn.textContent = 'Clear';
+    }, 3000);
+    return;
+  }
+  clearTimeout(clearConfirmTimer);
+  btn.dataset.confirm = '';
+  btn.textContent = 'Clear';
+  await window.api.historyClear();
+  activeId = null;
+  emptyDetails();
+  refreshHistory();
+  showToast('History cleared');
+};
+
+$('mode').onchange = () => {
+  $('batchWrap').style.display = $('mode').value === 'bulk' ? 'inline-flex' : 'none';
+};
+$('autoTimeout').onchange = () => {
+  $('timeout').disabled = false;
+};
+if ($('schedStart')) {
+  $('schedStart').onclick = startSchedule;
+  $('schedStop').onclick = () => stopSchedule();
 }
-document.querySelectorAll('.nav-item[data-scroll]').forEach((item) => {
-  item.onclick = () => focusSection(item.dataset.scroll, item.id);
-});
+
+// Menu actions & keyboard shortcuts
+function focusPane(section) {
+  if (section === 'setup') {
+    const elFocus = currentTab === 'curl' ? $('curlList').querySelector('textarea') : $('urlInput');
+    if (elFocus) elFocus.focus();
+  } else if (section === 'history') {
+    if ($('sidebar').classList.contains('collapsed')) toggleSidebar();
+    const firstRow = $('history').querySelector('.hist-row');
+    if (firstRow) firstRow.scrollIntoView({ block: 'nearest' });
+  } else if (section === 'details') {
+    $('details').scrollTop = 0;
+  }
+}
+
 window.api.onMenuAction?.((action) => {
-  if (action === 'setup') focusSection('setupSection', 'navSetup');
-  if (action === 'history') focusSection('historySection', 'navHistory');
-  if (action === 'details') focusSection('detailsSection', 'navDetails');
+  if (action === 'toggleSidebar') toggleSidebar();
+  if (action === 'setup') focusPane('setup');
+  if (action === 'history') focusPane('history');
+  if (action === 'details') focusPane('details');
   if (action === 'run') startRun();
   if (action === 'stop') $('stopBtn').click();
 });
+
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && running) $('stopBtn').click();
   if (!(event.metaKey || event.ctrlKey)) return;
-  if (event.key === '1') focusSection('setupSection', 'navSetup');
-  if (event.key === '2') focusSection('historySection', 'navHistory');
-  if (event.key === '3') focusSection('detailsSection', 'navDetails');
+  if (event.key === 'Enter') { event.preventDefault(); startRun(); }
+  if (event.key === '\\') { event.preventDefault(); toggleSidebar(); }
+  if (event.key === '1') { event.preventDefault(); focusPane('setup'); }
+  if (event.key === '2') { event.preventDefault(); focusPane('history'); }
+  if (event.key === '3') { event.preventDefault(); focusPane('details'); }
 });
 
 window.api.onProgress((p) => {
+  const livePhase = $('livePhase');
+  const liveBar = $('liveProgressBar');
+  const liveText = $('liveProgressText');
+
   if (p.phase === 'warmup') {
+    const msg = `Warm-up probe ${p.done + 1} / ${p.total || 3}…`;
     setState('warmup', 'Probing…');
-    $('progressText').textContent = `Warm-up probe ${p.done + 1}…`;
+    $('progressText').textContent = msg;
+    if (livePhase) livePhase.textContent = msg;
+    if (liveText) liveText.textContent = 'Measuring baseline server latency…';
+    if (liveBar) liveBar.classList.add('indeterminate');
     return;
   }
+  const text = `${fmt(p.done)} / ${fmt(p.total)} · ${p.percent}%`;
   setState('running', 'Running…');
   $('progressBar').style.width = p.percent + '%';
-  $('progressText').textContent = `${fmt(p.done)} / ${fmt(p.total)} · ${p.percent}%`;
+  $('progressText').textContent = text;
+  if (livePhase) livePhase.textContent = 'Sending load test requests…';
+  if (liveBar) {
+    liveBar.classList.remove('indeterminate');
+    liveBar.style.width = p.percent + '%';
+  }
+  if (liveText) liveText.textContent = text;
 });
 
+// Init
+if (/Mac|Darwin/i.test(navigator.platform || navigator.userAgent)) {
+  document.documentElement.classList.add('platform-mac');
+}
+try {
+  if (localStorage.getItem('sl_sidebar_collapsed') === '1') {
+    $('sidebar').classList.add('collapsed');
+  }
+} catch {}
+
+// Cursor-reactive Liquid Glass specular highlight on floating panes
+function initGlassSpecular() {
+  document.querySelectorAll('.sidebar, .composer-pane, .results-pane').forEach((pane) => {
+    pane.addEventListener('mousemove', (e) => {
+      const rect = pane.getBoundingClientRect();
+      pane.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+      pane.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+    }, { passive: true });
+  });
+}
+
+initSplitPane();
+initGlassSpecular();
 addCurlRow('', 100);
 refreshHistory();

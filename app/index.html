@@ -8,52 +8,213 @@
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <span class="logo"><img src="assets/stress-mark.png" alt="" /></span>
-        <div class="brand-copy"><div class="title">Electron <span class="brand-version">STRESS LAB</span></div><div class="subtitle">HTTP load testing workspace</div></div>
+  <div class="window-shell">
+    <!-- Unified macOS Titlebar & Toolbar -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <button id="toggleSidebarBtn" class="tb-icon-btn" title="Toggle Sidebar (⌘\)" aria-label="Toggle Sidebar">
+          <svg width="16" height="14" viewBox="0 0 16 14" fill="none" aria-hidden="true">
+            <rect x="0.75" y="0.75" width="14.5" height="12.5" rx="2.25" stroke="currentColor" stroke-width="1.3"/>
+            <line x1="5.5" y1="1" x2="5.5" y2="13" stroke="currentColor" stroke-width="1.3"/>
+          </svg>
+        </button>
+        <span class="app-title">Stress Lab</span>
       </div>
-      <nav class="header-nav" aria-label="Workspace views">
-        <button class="nav-item header-nav-item active" id="navSetup" data-scroll="setupSection"><span class="nav-icon">＋</span><span>New test</span><kbd>⌘1</kbd></button>
-        <button class="nav-item header-nav-item" id="navHistory" data-scroll="historySection"><span class="nav-icon">↻</span><span>Run history</span><kbd>⌘2</kbd></button>
-        <button class="nav-item header-nav-item" id="navDetails" data-scroll="detailsSection"><span class="nav-icon">↗</span><span>Run details</span><kbd>⌘3</kbd></button>
-      </nav>
-      <div class="topbar-actions"><div class="engine-pill"><span class="engine-pulse"></span><span>LOCAL ENGINE</span></div><div id="state" class="state idle"><span class="dot"></span><span class="state-text">Idle</span></div></div>
+
+      <div class="titlebar-center">
+        <div class="segmented" role="tablist" aria-label="Target mode">
+          <button class="seg-btn active" id="tabCurl" data-tab="curl" role="tab" aria-selected="true">cURL Targets</button>
+          <button class="seg-btn" id="tabUrl" data-tab="url" role="tab" aria-selected="false">Single URL</button>
+        </div>
+      </div>
+
+      <div class="titlebar-right">
+        <label class="mac-switch compact" title="Repeat test until stopped">
+          <input id="repeatRun" type="checkbox" />
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+          <span class="switch-label">Repeat</span>
+        </label>
+        <div class="tb-divider"></div>
+        <button id="stopBtn" class="mac-btn destructive" disabled title="Stop current run (Esc)">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" rx="1.2"/></svg>
+          <span>Stop</span>
+        </button>
+        <button id="runBtn" class="mac-btn primary" title="Run load test (⌘R)">
+          <svg width="10" height="11" viewBox="0 0 10 11" fill="currentColor" aria-hidden="true"><path d="M2 1.4L8.8 5.5L2 9.6V1.4Z"/></svg>
+          <span>Run</span>
+        </button>
+      </div>
     </header>
 
+    <!-- Multi-Pane Desktop Body -->
     <div class="app-body">
-      <main class="workspace">
-        <div class="workspace-head">
-          <div><div class="breadcrumb">STRESS LAB <span>/</span> NEW TEST</div><h1>Test workspace</h1><p>Shape your traffic, run it locally, and inspect the signal.</p></div>
-          <div class="workspace-head-art"><img src="assets/stress-hero.png" alt="" /></div>
+      <!-- Left Sidebar: Run History -->
+      <aside class="sidebar" id="sidebar" aria-label="Run history">
+        <div class="pane-header">
+          <div class="pane-header-left">
+            <span class="pane-title">History</span>
+            <span id="historyCount" class="count-pill">0</span>
+          </div>
+          <button id="clearHistory" class="ghost-btn" title="Clear all run history">Clear</button>
         </div>
+        <div id="history" class="history-list"></div>
+      </aside>
 
-        <div class="runbar commandbar"><div class="command-label"><span class="command-dot"></span><div><strong>Ready to run</strong><span>Configure your target below</span></div></div><div class="run-actions"><button id="runBtn" class="btn primary"><span class="btn-icon">▶</span> Run load test</button><button id="stopBtn" class="btn danger" disabled><span class="btn-icon">■</span> Stop</button><label class="toggle inline-toggle"><input id="repeatRun" type="checkbox" /><span class="track"><span class="thumb"></span></span><span class="toggle-label">Repeat until stopped</span></label></div><div id="progress" class="progress"><div id="progressBar"></div><span id="progressText"></span></div></div>
+      <!-- Main Vertical Split: Composer (top) + Results (bottom) -->
+      <main class="main-split" id="mainSplit">
+        <!-- Top Pane: Request Composer -->
+        <section class="composer-pane" id="setupSection" aria-label="Request composer">
+          <!-- cURL Mode -->
+          <div id="curlPane" class="composer-body">
+            <div class="section-bar">
+              <div class="section-bar-left">
+                <span class="section-label">Targets</span>
+                <span class="planned-pill"><span id="totalCount">0</span> planned</span>
+              </div>
+              <button id="addCurl" class="mac-btn subtle small">+ Add Target</button>
+            </div>
+            <div id="curlList" class="curl-list"></div>
+          </div>
 
-        <section class="panel setup-panel" id="setupSection">
-          <div class="panel-head"><div class="panel-title"><span class="section-index">01</span><div><h2>Request definition</h2><p class="hint">Choose what to hit and how much pressure to apply.</p></div></div><div class="panel-status"><span class="mini-signal"></span> READY</div></div>
-          <div class="target-toolbar"><div class="tabs" role="tablist" aria-label="Target input mode"><button class="tab active" id="tabCurl" data-tab="curl" role="tab">cURL targets</button><button class="tab" id="tabUrl" data-tab="url" role="tab">Single URL</button></div><div class="target-toolbar-meta"><span class="tiny-dot"></span> Local traffic only</div></div>
+          <!-- Single URL Mode -->
+          <div id="urlPane" class="composer-body" style="display:none">
+            <div class="section-bar">
+              <span class="section-label">Endpoint</span>
+            </div>
+            <div class="url-input-wrap">
+              <input id="urlInput" class="mono-input" type="text" placeholder="https://api.example.com/v1/health" spellcheck="false" />
+            </div>
+            <div class="inspector-row url-params">
+              <div class="ctrl-group grow">
+                <label for="urlSubMode">Load Type</label>
+                <select id="urlSubMode">
+                  <option value="concurrency" selected>Concurrent · N at a time, until total</option>
+                  <option value="fixed">Fixed · send N total</option>
+                  <option value="duration">Duration · N at a time, for duration</option>
+                </select>
+              </div>
+              <div class="ctrl-group sm">
+                <label for="urlConcurrency">Concurrency</label>
+                <input id="urlConcurrency" type="number" min="1" value="50" />
+              </div>
+              <div class="ctrl-group sm" id="urlTotalWrap">
+                <label for="urlTotal">Total</label>
+                <input id="urlTotal" type="number" min="1" value="1000" />
+              </div>
+              <div class="ctrl-group sm" id="urlDurationWrap" style="display:none">
+                <label for="urlDurationSec">Duration (s)</label>
+                <input id="urlDurationSec" type="number" min="1" value="30" />
+              </div>
+            </div>
+          </div>
 
-          <div id="curlPane"><div class="list-toolbar"><div><div class="list-label">REQUEST DEFINITIONS</div><div class="list-caption">Paste complete cURL commands to preserve headers and bodies.</div></div><button id="addCurl" class="btn secondary small">＋ Add target</button></div><div id="curlList"></div></div>
+          <!-- Compact Inspector Bar: Fire Mode + Timeout Guardrails -->
+          <div class="inspector-strip">
+            <div class="inspector-group" id="curlConfig">
+              <div class="ctrl-inline">
+                <label for="mode">Fire Mode</label>
+                <select id="mode">
+                  <option value="spike" selected>Spike · all at once</option>
+                  <option value="bulk">Bulk · batches of N</option>
+                  <option value="sequential">Sequential · one by one</option>
+                </select>
+              </div>
+              <div class="ctrl-inline" id="batchWrap" style="display:none">
+                <label for="batchSize">Batch</label>
+                <input id="batchSize" type="number" min="1" value="50" class="num-sm" />
+              </div>
+            </div>
 
-          <div id="urlPane" style="display:none"><div class="field url-field"><label for="urlInput">Website / endpoint URL</label><input id="urlInput" type="text" placeholder="https://your-server.com/api/endpoint" /><span class="field-caption">Use this for a fast health check or a focused endpoint load.</span></div><div class="config url-config"><div class="field"><label>Load type</label><select id="urlSubMode"><option value="concurrency" selected>Concurrent · N at a time, until total</option><option value="fixed">Fixed · send N total</option><option value="duration">Duration · N at a time, for a time</option></select></div><div class="field"><label>Concurrency</label><input id="urlConcurrency" type="number" min="1" value="50" /></div><div class="field" id="urlTotalWrap"><label>Total requests</label><input id="urlTotal" type="number" min="1" value="1000" /></div><div class="field" id="urlDurationWrap" style="display:none"><label>Duration (sec)</label><input id="urlDurationSec" type="number" min="1" value="30" /></div></div></div>
+            <div class="inspector-divider" id="inspectorDivider"></div>
 
-          <div class="config traffic-config" id="curlConfig"><div class="field"><label>Fire mode</label><select id="mode"><option value="spike" selected>Spike · all at once</option><option value="bulk">Bulk · batches of N</option><option value="sequential">Sequential · one by one</option></select><span class="field-caption">Choose how pressure reaches the server.</span></div><div class="field" id="batchWrap" style="display:none"><label>Batch size</label><input id="batchSize" type="number" min="1" value="50" /></div><div class="field total"><div class="total-top"><span class="total-icon">↗</span><label>PLANNED REQUESTS</label></div><div id="totalCount" class="total-val">0</div><span class="field-caption">Across all targets</span></div></div>
+            <div class="inspector-group">
+              <div class="ctrl-inline">
+                <label for="timeout">Timeout (ms)</label>
+                <input id="timeout" type="number" min="100" value="30000" class="num-md" />
+              </div>
+              <label class="mac-switch compact" title="Measure baseline server latency before running">
+                <input id="autoTimeout" type="checkbox" checked />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span class="switch-label">Auto-estimate</span>
+              </label>
+            </div>
+          </div>
 
-          <div class="guardrails-row"><div class="guardrails-title"><span class="guardrails-icon"><img src="assets/stress-mark.png" alt="" /></span><div><strong>Client guardrails</strong><span>Keep timeout behavior explicit and measurable.</span></div></div><div class="field timeout-field"><label for="timeout">Timeout limit (ms)</label><input id="timeout" type="number" min="100" value="30000" /></div><label class="toggle"><input id="autoTimeout" type="checkbox" checked /><span class="track"><span class="thumb"></span></span><span class="toggle-label">Auto-estimate from warm-up</span></label></div>
-
-          <div class="scheduler"><div class="sched-head"><div class="scheduler-title"><span class="scheduler-icon">◷</span><div><strong>Scheduler</strong><span>Automate recurring runs</span></div></div><span id="schedStatus" class="sched-status">OFF</span></div><div class="sched-row"><span class="sched-lbl">Run every</span><input id="schedEvery" type="number" min="1" value="5" /><select id="schedUnit"><option value="sec">seconds</option><option value="min" selected>minutes</option><option value="hour">hours</option></select><span class="sched-lbl">for</span><input id="schedTimes" type="number" min="0" value="0" title="0 = until stopped" /><span class="sched-lbl">runs <em>(0 = forever)</em></span><button id="schedStart" class="btn secondary small">Start schedule</button><button id="schedStop" class="btn danger small" disabled>Stop schedule</button></div></div>
+          <!-- Collapsible Scheduler Disclosure -->
+          <details class="scheduler-disclosure" id="schedulerDetails">
+            <summary class="scheduler-summary">
+              <span class="disclosure-chevron" aria-hidden="true">▸</span>
+              <span class="scheduler-label">Scheduler</span>
+              <span id="schedStatus" class="sched-badge">Off</span>
+            </summary>
+            <div class="sched-body">
+              <span class="sched-text">Run every</span>
+              <input id="schedEvery" type="number" min="1" value="5" class="num-xs" />
+              <select id="schedUnit">
+                <option value="sec">seconds</option>
+                <option value="min" selected>minutes</option>
+                <option value="hour">hours</option>
+              </select>
+              <span class="sched-text">for</span>
+              <input id="schedTimes" type="number" min="0" value="0" class="num-xs" title="0 = until stopped" />
+              <span class="sched-text muted">runs (0 = forever)</span>
+              <div class="sched-spacer"></div>
+              <button id="schedStart" class="mac-btn subtle small">Start Schedule</button>
+              <button id="schedStop" class="mac-btn destructive small" disabled>Stop</button>
+            </div>
+          </details>
         </section>
 
-        <section class="results-grid">
-          <div class="panel history-panel" id="historySection"><div class="panel-head compact"><div class="panel-title"><span class="section-index">02</span><div><h2>Run history</h2><p class="hint">Your latest performance snapshots.</p></div></div><button id="clearHistory" class="btn secondary small">Clear all</button></div><div id="history" class="history"></div></div>
-          <div class="panel details-panel" id="detailsSection"><div class="panel-head compact"><div class="panel-title"><span class="section-index">03</span><div><h2>Run details</h2><p class="hint">Metrics, latency and request-level signal.</p></div></div><span class="detail-live"><span></span> LIVE VIEW</span></div><div id="details" class="details empty"><div class="empty-visual"><span>↗</span></div><strong>Nothing to inspect yet</strong><div>Run a test or select a snapshot from your history.</div></div></div>
+        <!-- Draggable Horizontal Splitter -->
+        <div class="split-handle" id="splitHandle" role="separator" aria-orientation="horizontal" title="Drag to resize · Double-click to reset"></div>
+
+        <!-- Bottom Pane: Run Details & Telemetry -->
+        <section class="results-pane" id="detailsSection" aria-label="Run results">
+          <div class="pane-header results-header">
+            <div class="pane-header-left">
+              <span class="pane-title">Results</span>
+              <span id="detailsSubtitle" class="pane-subtitle"></span>
+            </div>
+            <div id="detailsMeta" class="pane-header-right"></div>
+          </div>
+          <div id="details" class="details-body empty">
+            <div class="empty-state">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+              <div class="empty-title">No Run Selected</div>
+              <div class="empty-sub">Press ⌘R to run a load test, or choose a run from History.</div>
+            </div>
+          </div>
         </section>
-        <footer class="workspace-footer"><span>⌘R Run</span><span>Esc Stop</span><span class="footer-spacer"></span><span>Runs execute locally</span></footer>
       </main>
     </div>
+
+    <!-- Native macOS Status Bar -->
+    <footer class="statusbar">
+      <div class="status-left">
+        <div id="state" class="state idle">
+          <span class="status-dot"></span>
+          <span class="state-text">Idle</span>
+        </div>
+        <div id="progress" class="status-progress">
+          <div class="progress-track"><div id="progressBar"></div></div>
+          <span id="progressText"></span>
+        </div>
+      </div>
+      <div class="status-right">
+        <span id="statusPlanned" class="tabular">0 planned</span>
+        <span class="status-sep">·</span>
+        <span class="shortcut-hint"><kbd>⌘R</kbd> Run</span>
+        <span class="shortcut-hint"><kbd>Esc</kbd> Stop</span>
+        <span class="shortcut-hint"><kbd>⌘\</kbd> Sidebar</span>
+      </div>
+    </footer>
   </div>
+
+  <!-- Non-blocking Native Toast Notice -->
+  <div id="toast" class="native-toast" role="status" aria-live="polite"></div>
+
   <script src="renderer.js"></script>
 </body>
 </html>
