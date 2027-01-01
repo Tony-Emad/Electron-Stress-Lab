@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Electron Stress Lab — Native HTTP Load Tester" width="100%" />
+  <img src="docs/banner.png" alt="Electron Stress Lab workspace" width="100%" />
 </p>
 
 <h1 align="center">Electron Stress Lab</h1>
@@ -25,7 +25,6 @@
 
 <p align="center">
   <a href="#-download">Download</a> ·
-  <a href="#-screenshots">Screenshots</a> ·
   <a href="#-features">Features</a> ·
   <a href="#-keyboard-shortcuts">Shortcuts</a> ·
   <a href="#-run-from-source">Build from Source</a>
@@ -36,24 +35,6 @@
 ## Why Electron Stress Lab?
 
 Most API load checks start with **Copy as cURL** from Chrome DevTools — and quickly turn into messy terminal scripts or heavyweight cloud tools. **Electron Stress Lab** gives you a fast, 100% local desktop workspace that preserves your exact headers, auth tokens, and request bodies while giving you real-time telemetry, latency percentiles, and persistent run history.
-
----
-
-## 📸 Screenshots
-
-### Native Multi-Pane Liquid Glass Workspace
-Unified translucent titlebar, collapsible Run History sidebar, cURL target composer, and resizable split panes.
-
-<p align="center">
-  <img src="docs/screenshot-workspace.png" alt="Electron Stress Lab Workspace" width="100%" />
-</p>
-
-### Live Load Execution & Streaming Guardrails
-Instant progress telemetry, live elapsed stopwatch, status-bar progress, and smart detection for slow or streaming/SSE endpoints.
-
-<p align="center">
-  <img src="docs/screenshot-live.png" alt="Electron Stress Lab Live Run" width="100%" />
-</p>
 
 ---
 
