@@ -91,9 +91,10 @@
                   <option value="concurrency" selected>Concurrent · N at a time, until total</option>
                   <option value="fixed">Fixed · send N total</option>
                   <option value="duration">Duration · N at a time, for duration</option>
+                  <option value="arrival_rate">Arrival rate · fixed requests/sec, for duration</option>
                 </select>
               </div>
-              <div class="ctrl-group sm">
+              <div class="ctrl-group sm" id="urlConcurrencyWrap">
                 <label for="urlConcurrency">Concurrency</label>
                 <input id="urlConcurrency" type="number" min="1" value="50" />
               </div>
@@ -104,6 +105,10 @@
               <div class="ctrl-group sm" id="urlDurationWrap" style="display:none">
                 <label for="urlDurationSec">Duration (s)</label>
                 <input id="urlDurationSec" type="number" min="1" value="30" />
+              </div>
+              <div class="ctrl-group sm" id="urlArrivalRateWrap" style="display:none">
+                <label for="urlArrivalRate">Rate (RPS)</label>
+                <input id="urlArrivalRate" type="number" min="0.1" step="0.1" value="50" />
               </div>
             </div>
           </div>

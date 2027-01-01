@@ -42,9 +42,9 @@ Most API load checks start with **Copy as cURL** from Chrome DevTools — and qu
 
 - **Native Liquid Glass UI** — Translucent macOS vibrancy, floating frosted panes, subtle specular rim lighting, and crisp `tabular-nums` typography.
 - **cURL-First Workflow** — Paste full browser `"Copy as cURL"` commands (headers, auth tokens, JSON/form bodies preserved automatically) or add multiple targets in one run.
-- **Single URL Mode** — Rapidly benchmark any endpoint with `Concurrent`, `Fixed`, or `Duration`-based load profiles.
+- **Single URL Mode** — Rapidly benchmark any endpoint with `Concurrent`, `Fixed`, `Duration`, or open-loop `Arrival rate` profiles.
 - **Flexible Fire Modes** — Hammer endpoints with **Spike** (all at once), **Bulk** (controlled waves of N), or **Sequential** (one by one).
-- **Real-Time Telemetry & Percentiles** — Success rate, throughput (RPS), `min / avg / p50 / p90 / p95 / p99 / max` latency spectrum, HTTP `2xx/3xx/4xx/5xx` & timeout breakdown, and request-level inspection table.
+- **Real-Time Telemetry & Percentiles** — Success rate, throughput (RPS), `min / avg / p50 / p90 / p95 / p99 / max` latency spectrum, HTTP `2xx/3xx/4xx/5xx` & timeout breakdown, request-level inspection table, and main-process event-loop health.
 - **Smart Auto-Timeout** — Optional warm-up probe measures baseline latency and sets an intelligent client timeout guardrail automatically.
 - **Repeat & Built-in Scheduler** — Run continuously until stopped or automate recurring load tests on a custom interval.
 - **100% Local & Private** — No cloud accounts, no telemetry, no external runners. All requests and history stay strictly on your machine.

@@ -6,6 +6,7 @@
 const http = require('http');
 const https = require('https');
 const { randomBytes } = require('crypto');
+const { monitorEventLoopDelay, performance } = require('node:perf_hooks');
 const { setTimeout: wait } = require('node:timers/promises');
 
 const RESPONSE_PREVIEW_MAX_BYTES = 1200;
@@ -161,13 +162,20 @@ function errorKind(message) {
   return /timeout|timed out|aborted|abort/i.test(message) ? 'timeout' : 'network';
 }
 
-function failedRow(index, startedMs, err, timeoutMs) {
+function failedRow(index, startedMs, err, timeoutMs, timing = {}) {
   const message = String(err?.message || err || 'Request failed').trim() || 'Request failed';
   const kind = errorKind(message);
+  const intendedMs = Number.isFinite(timing.intendedMs) ? timing.intendedMs : startedMs;
+  const queueDelayMs = Number.isFinite(timing.queueDelayMs) ? timing.queueDelayMs : 0;
+  const requestDurationMs = Math.max(0, Date.now() - startedMs);
   return {
     index,
-    started_at: new Date(startedMs).toISOString(),
-    duration_ms: Date.now() - startedMs,
+    started_at: new Date(intendedMs).toISOString(),
+    request_started_at: new Date(startedMs).toISOString(),
+    duration_ms: Math.max(0, Date.now() - intendedMs),
+    request_duration_ms: requestDurationMs,
+    queue_delay_ms: queueDelayMs,
+    ...(timing.scheduled ? { scheduled_at: new Date(intendedMs).toISOString() } : {}),
     status: 0,
     status_text: '',
     ok: false,
@@ -179,17 +187,24 @@ function failedRow(index, startedMs, err, timeoutMs) {
   };
 }
 
-function sendOne(requestDef, timeoutMs, index, signal) {
+function sendOne(requestDef, timeoutMs, index, signal, timing = {}) {
   const startedMs = Date.now();
+  const startedMono = performance.now();
+  const intendedMono = Number.isFinite(timing.intendedMono) ? timing.intendedMono : startedMono;
+  const intendedMs = Number.isFinite(timing.intendedMs) ? timing.intendedMs : startedMs;
+  const queueDelayMs = Math.max(0, startedMono - intendedMono);
+  const elapsedFromIntent = () => Math.max(0, performance.now() - intendedMono);
+  const requestElapsed = () => Math.max(0, performance.now() - startedMono);
+  const rowTiming = { intendedMs, queueDelayMs, scheduled: Number.isFinite(timing.intendedMono) };
   return new Promise((resolve) => {
     let target;
     try {
       target = new URL(String(requestDef.url || '').trim());
       if (!['http:', 'https:'].includes(target.protocol)) {
-        return resolve(failedRow(index, startedMs, new Error(`Unsupported protocol: ${target.protocol}`), timeoutMs));
+        return resolve(failedRow(index, startedMs, new Error(`Unsupported protocol: ${target.protocol}`), timeoutMs, rowTiming));
       }
     } catch (e) {
-      return resolve(failedRow(index, startedMs, new Error('Invalid URL in cURL'), timeoutMs));
+      return resolve(failedRow(index, startedMs, new Error('Invalid URL in cURL'), timeoutMs, rowTiming));
     }
 
     const isHttps = target.protocol === 'https:';
@@ -230,8 +245,12 @@ function sendOne(requestDef, timeoutMs, index, signal) {
         const status = Number(res.statusCode || 0);
         finish({
           index,
-          started_at: new Date(startedMs).toISOString(),
-          duration_ms: Date.now() - startedMs,
+          started_at: new Date(intendedMs).toISOString(),
+          request_started_at: new Date(startedMs).toISOString(),
+          duration_ms: Number(elapsedFromIntent().toFixed(2)),
+          request_duration_ms: Number(requestElapsed().toFixed(2)),
+          queue_delay_ms: Number(queueDelayMs.toFixed(2)),
+          ...(rowTiming.scheduled ? { scheduled_at: new Date(intendedMs).toISOString() } : {}),
           status,
           status_text: String(res.statusMessage || ''),
           ok: status >= 200 && status < 400,
@@ -242,14 +261,14 @@ function sendOne(requestDef, timeoutMs, index, signal) {
           response_preview: Buffer.concat(chunks).toString('utf8').slice(0, RESPONSE_PREVIEW_MAX_BYTES),
         });
       });
-      res.on('error', (err) => finish(failedRow(index, startedMs, err, timeoutMs)));
+      res.on('error', (err) => finish(failedRow(index, startedMs, err, timeoutMs, rowTiming)));
     });
 
     timer = setTimeout(() => req.destroy(new Error('Request timed out')), timeoutMs);
     const abort = () => req.destroy(new Error('cancelled by user'));
     if (signal?.aborted) abort();
     else signal?.addEventListener('abort', abort, { once: true });
-    req.on('error', (err) => finish(failedRow(index, startedMs, err, timeoutMs)));
+    req.on('error', (err) => finish(failedRow(index, startedMs, err, timeoutMs, rowTiming)));
     if (body) req.write(body);
     req.end();
   });
@@ -298,6 +317,27 @@ function summarize(rows, elapsedMs) {
     },
     status_counts: statusCounts,
     error_counts: errorCounts,
+  };
+}
+
+function startEventLoopMonitor() {
+  const monitor = monitorEventLoopDelay({ resolution: 20 });
+  monitor.enable();
+  return monitor;
+}
+
+function eventLoopSnapshot(monitor) {
+  const toMs = (value) => Number.isFinite(value) ? Number((value / 1e6).toFixed(2)) : 0;
+  return {
+    resolution_ms: 20,
+    samples: Number(monitor?.count || 0),
+    min_ms: toMs(monitor?.min),
+    mean_ms: toMs(monitor?.mean),
+    max_ms: toMs(monitor?.max),
+    p50_ms: toMs(monitor?.percentile(50)),
+    p95_ms: toMs(monitor?.percentile(95)),
+    p99_ms: toMs(monitor?.percentile(99)),
+    exceeds: Number(monitor?.exceeds || 0),
   };
 }
 
@@ -545,11 +585,16 @@ async function runUrlLoad(opts, onProgress, signal) {
   }
   if (!/^https?:\/\//i.test(def.url || '')) throw new Error('Enter a valid http(s) website URL.');
 
-  const subMode = ['fixed', 'concurrency', 'duration'].includes(opts.sub_mode) ? opts.sub_mode : 'concurrency';
+  const subMode = ['fixed', 'concurrency', 'duration', 'arrival_rate'].includes(opts.sub_mode)
+    ? opts.sub_mode : 'concurrency';
   const hardCapMs = Math.max(100, Math.floor(Number(opts.request_timeout_ms) || 30000));
   const concurrency = Math.max(1, Math.floor(Number(opts.concurrency) || 50));
   const total = Math.max(1, Math.floor(Number(opts.total) || 1000));
   const durationMs = Math.max(100, Math.floor(Number(opts.duration_ms) || 10000));
+  const arrivalRateRps = Number(opts.arrival_rate_rps);
+  if (subMode === 'arrival_rate' && (!Number.isFinite(arrivalRateRps) || arrivalRateRps <= 0)) {
+    throw new Error('Enter an arrival rate greater than 0 requests per second.');
+  }
 
   // Smart timeout (probe once, sequentially).
   let timeoutMs = hardCapMs;
@@ -560,62 +605,126 @@ async function runUrlLoad(opts, onProgress, signal) {
     timeoutInfo = { auto: true, baselineMs: m.baselineMs, hard_cap_ms: hardCapMs, probed: m.probed, probe_ok: m.probeOk };
   }
 
-  const runId = makeRunId();
-  const startedMs = Date.now();
-  const startedAt = new Date(startedMs).toISOString();
-  const rows = [];
-  let sent = 0;
+  const eventLoopMonitor = startEventLoopMonitor();
+  try {
+    const runId = makeRunId();
+    const startedMs = Date.now();
+    const startedMono = performance.now();
+    const startedAt = new Date(startedMs).toISOString();
+    const rows = [];
+    const inFlight = new Set();
+    let sent = 0;
+    let maxParallel = 0;
+    let active = 0;
+    const plannedArrivalRequests = subMode === 'arrival_rate'
+      ? Math.max(1, Math.ceil(arrivalRateRps * durationMs / 1000)) : null;
 
-  const deadline = startedMs + durationMs;
-  const limitReached = () => {
-    if (signal?.aborted) return true;
-    if (subMode === 'duration') return Date.now() >= deadline;
-    return sent >= total; // fixed + concurrency
-  };
-  const reportTotal = subMode === 'duration' ? null : total;
-  const progress = () => {
-    if (!onProgress) return;
-    const pct = reportTotal ? Math.round((sent / reportTotal) * 100)
-      : Math.min(99, Math.round(((Date.now() - startedMs) / durationMs) * 100));
-    onProgress({ done: rows.length, total: reportTotal || sent, percent: pct });
-  };
+    const deadline = startedMs + durationMs;
+    const limitReached = () => {
+      if (signal?.aborted) return true;
+      if (subMode === 'duration') return Date.now() >= deadline;
+      return sent >= total; // fixed + concurrency
+    };
+    const reportTotal = subMode === 'arrival_rate' ? plannedArrivalRequests
+      : subMode === 'duration' ? null : total;
+    const progress = () => {
+      if (!onProgress) return;
+      const pct = reportTotal ? Math.min(100, Math.round((sent / reportTotal) * 100))
+        : Math.min(99, Math.round(((Date.now() - startedMs) / durationMs) * 100));
+      onProgress({ done: rows.length, total: reportTotal || sent, percent: pct });
+    };
 
-  // N workers pull work until the limit is hit — keeps `concurrency` in flight.
-  const worker = async () => {
-    while (!limitReached()) {
-      const idx = ++sent;
-      const row = await sendOne(def, timeoutMs, idx, signal);
-      rows.push(row);
-      if (rows.length % 10 === 0) progress();
+    const launch = (index, timing) => {
+      active += 1;
+      maxParallel = Math.max(maxParallel, active);
+      const tracked = sendOne(def, timeoutMs, index, signal, timing).then((row) => {
+        rows.push(row);
+        active -= 1;
+        progress();
+        return row;
+      });
+      inFlight.add(tracked);
+      tracked.then(() => inFlight.delete(tracked), () => inFlight.delete(tracked));
+      return tracked;
+    };
+
+    if (subMode === 'arrival_rate') {
+      // Open-loop scheduler: request starts are anchored to intended send times,
+      // independent of response completion. If the main process falls behind,
+      // queue_delay_ms and generator event-loop telemetry expose that explicitly.
+      const intervalMs = 1000 / arrivalRateRps;
+      for (let i = 0; i < plannedArrivalRequests; i += 1) {
+        if (signal?.aborted) break;
+        const intendedMono = startedMono + (i * intervalMs);
+        const delayMs = intendedMono - performance.now();
+        if (delayMs > 0) {
+          try {
+            await wait(delayMs, undefined, { signal });
+          } catch (error) {
+            if (signal?.aborted) break;
+            throw error;
+          }
+        }
+        if (signal?.aborted) break;
+        sent += 1;
+        launch(sent, {
+          intendedMono,
+          intendedMs: startedMs + (i * intervalMs),
+        });
+        progress();
+      }
+      await Promise.allSettled([...inFlight]);
+    } else {
+      // N workers pull work until the limit is hit — keeps `concurrency` in flight.
+      const worker = async () => {
+        while (!limitReached()) {
+          const idx = ++sent;
+          await launch(idx);
+        }
+      };
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
     }
-  };
-  await Promise.all(Array.from({ length: concurrency }, () => worker()));
-  progress();
+    progress();
 
-  const elapsed = Date.now() - startedMs;
-  const summary = summarize(rows, elapsed);
-  const keepRows = opts.keep_rows !== false;
-  const target = { method: def.method, url: def.url, count: rows.length };
-  return {
-    id: runId,
-    started_at: startedAt,
-    finished_at: new Date().toISOString(),
-    cancelled: Boolean(signal?.aborted),
-    config: {
-      total_requests: rows.length,
-      request_timeout_ms: timeoutMs,
-      timeout: timeoutInfo,
-      mode: 'url',
-      sub_mode: subMode,
-      concurrency,
-      duration_ms: subMode === 'duration' ? durationMs : null,
-      max_parallel: concurrency,
-      targets: [target],
-      request: target,
-    },
-    summary,
-    requests: keepRows ? rows.slice(0, 2000) : [],
-  };
+    const elapsed = Date.now() - startedMs;
+    const summary = summarize(rows, elapsed);
+    summary.generator_event_loop = eventLoopSnapshot(eventLoopMonitor);
+    if (subMode === 'arrival_rate') {
+      summary.offered_rps = Number(arrivalRateRps.toFixed(2));
+      summary.scheduled_requests = plannedArrivalRequests;
+      summary.schedule_lag_ms = {
+        avg: Number((rows.reduce((sum, row) => sum + Number(row.queue_delay_ms || 0), 0) / Math.max(1, rows.length)).toFixed(2)),
+        p95: percentile(rows.map((row) => Number(row.queue_delay_ms || 0)), 95),
+        max: rows.length ? Number(Math.max(...rows.map((row) => Number(row.queue_delay_ms || 0))).toFixed(2)) : 0,
+      };
+    }
+    const keepRows = opts.keep_rows !== false;
+    const target = { method: def.method, url: def.url, count: rows.length };
+    return {
+      id: runId,
+      started_at: startedAt,
+      finished_at: new Date().toISOString(),
+      cancelled: Boolean(signal?.aborted),
+      config: {
+        total_requests: rows.length,
+        request_timeout_ms: timeoutMs,
+        timeout: timeoutInfo,
+        mode: 'url',
+        sub_mode: subMode,
+        concurrency: subMode === 'arrival_rate' ? null : concurrency,
+        arrival_rate_rps: subMode === 'arrival_rate' ? arrivalRateRps : null,
+        duration_ms: ['duration', 'arrival_rate'].includes(subMode) ? durationMs : null,
+        planned_requests: plannedArrivalRequests,
+        max_parallel: subMode === 'arrival_rate' ? maxParallel : concurrency,
+        targets: [target],
+        request: target,
+      },
+      summary,
+      requests: keepRows ? rows.slice(0, 2000) : [],
+    };
+  } finally {
+    eventLoopMonitor.disable();
+  }
 }
 
 module.exports = { runStress, parseCurl, parseLiveCurl, buildPlan, runUrlLoad };

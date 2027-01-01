@@ -8,6 +8,7 @@ const el = (tag, cls, html) => {
 };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (n) => (Number(n) || 0).toLocaleString();
+const fmtMs = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : '—';
 
 let running = false;
 let activeId = null;
@@ -113,10 +114,15 @@ function readTargets() {
 function recalcTotal() {
   if (currentTab === 'url') {
     const sub = $('urlSubMode').value;
-    if (sub === 'duration') {
+    if (sub === 'duration' || sub === 'arrival_rate') {
       const sec = parseInt($('urlDurationSec').value, 10) || 30;
-      const conc = parseInt($('urlConcurrency').value, 10) || 50;
-      $('statusPlanned').textContent = `${conc} concurrent · ${sec}s`;
+      if (sub === 'arrival_rate') {
+        const rate = Number($('urlArrivalRate').value) || 50;
+        $('statusPlanned').textContent = `${rate} rps · ${sec}s · ${fmt(Math.ceil(rate * sec))} planned`;
+      } else {
+        const conc = parseInt($('urlConcurrency').value, 10) || 50;
+        $('statusPlanned').textContent = `${conc} concurrent · ${sec}s`;
+      }
     } else {
       const total = parseInt($('urlTotal').value, 10) || 0;
       $('statusPlanned').textContent = `${fmt(total)} planned`;
@@ -153,6 +159,7 @@ function buildOpts() {
       concurrency: parseInt($('urlConcurrency').value, 10) || 50,
       total: parseInt($('urlTotal').value, 10) || 1000,
       duration_ms: (parseInt($('urlDurationSec').value, 10) || 30) * 1000,
+      arrival_rate_rps: Number($('urlArrivalRate').value) || 50,
       request_timeout_ms: timeout,
       auto_timeout: auto,
     };
@@ -403,15 +410,22 @@ function renderDetails(r) {
     ? `${firstTarget.method || ''} ${shortUrl(firstTarget.url)}${targets.length > 1 ? ` (+${targets.length - 1})` : ''}`
     : '';
 
-  const modeLabel = c.mode === 'url' ? `URL · ${c.sub_mode || ''}` : (c.mode || '');
+  const modeLabel = c.mode === 'url'
+    ? `URL · ${c.sub_mode === 'arrival_rate' ? 'arrival rate' : (c.sub_mode || '')}` : (c.mode || '');
   const timeoutChip = t.auto
     ? `<span class="meta-chip accent" title="Baseline ${fmt(t.baselineMs)}ms · Cap ${fmt(t.hard_cap_ms)}ms">auto timeout ${fmt(c.request_timeout_ms)}ms</span>`
     : `<span class="meta-chip">timeout ${fmt(c.request_timeout_ms)}ms</span>`;
+  const isArrivalRate = c.mode === 'url' && c.sub_mode === 'arrival_rate';
+  const loop = s.generator_event_loop || {};
+  const loopWarning = Number(loop.p95_ms) > 50 || Number(loop.max_ms) > 200;
+  const loopSamples = Number(loop.samples) > 0;
+  const scheduleLag = s.schedule_lag_ms || {};
 
   $('detailsMeta').innerHTML = `
     <span class="meta-chip accent">${esc(modeLabel)}</span>
     ${c.batch_size ? `<span class="meta-chip">batch ${c.batch_size}</span>` : ''}
     ${c.concurrency ? `<span class="meta-chip">conc ${fmt(c.concurrency)}</span>` : ''}
+    ${isArrivalRate ? `<span class="meta-chip accent">${fmt(c.arrival_rate_rps)} rps offered</span>` : ''}
     ${c.duration_ms ? `<span class="meta-chip">${fmt(Math.round(c.duration_ms / 1000))}s</span>` : ''}
     ${timeoutChip}
     <span class="meta-chip">parallel ${c.max_parallel ?? '—'}</span>
@@ -446,7 +460,7 @@ function renderDetails(r) {
 
   d.innerHTML = `
     ${targetLines}
-    <div class="kpi-strip">
+    <div class="kpi-strip${isArrivalRate ? ' arrival-kpis' : ''}">
       <div class="kpi-cell">
         <div class="kpi-label">Success Rate</div>
         <div class="kpi-val ${srClass}">${s.success_rate ?? 0}<span class="kpi-unit">%</span></div>
@@ -463,6 +477,10 @@ function renderDetails(r) {
         <div class="kpi-label">Elapsed</div>
         <div class="kpi-val">${fmt(s.elapsed_ms ?? 0)}<span class="kpi-unit">ms</span></div>
       </div>
+      ${isArrivalRate ? `<div class="kpi-cell">
+        <div class="kpi-label">Offered rate</div>
+        <div class="kpi-val">${fmt(s.offered_rps ?? c.arrival_rate_rps ?? 0)}<span class="kpi-unit">rps</span></div>
+      </div>` : ''}
     </div>
 
     <div class="metrics-split">
@@ -475,6 +493,20 @@ function renderDetails(r) {
         <span class="code-pill ${s.timeout_count ? 'bad' : ''}">Timeouts <strong>${fmt(s.timeout_count ?? 0)}</strong></span>
         <span class="code-pill ${s.network_error_count ? 'bad' : ''}">Net Err <strong>${fmt(s.network_error_count ?? 0)}</strong></span>
       </div>
+    </div>
+
+    <div class="generator-telemetry ${loopWarning ? 'warn' : ''}">
+      <div class="telemetry-head">
+        <span class="section-label">Generator health</span>
+        <span class="telemetry-badge ${loopWarning ? 'warn' : 'ok'}">${loopWarning ? 'Under pressure' : 'Main process'}</span>
+      </div>
+      <div class="telemetry-grid">
+        <div><span>Event loop p95</span><strong>${loopSamples ? fmtMs(loop.p95_ms) + ' ms' : '—'}</strong></div>
+        <div><span>Event loop max</span><strong>${loopSamples ? fmtMs(loop.max_ms) + ' ms' : '—'}</strong></div>
+        ${isArrivalRate ? `<div><span>Schedule lag p95</span><strong>${fmtMs(scheduleLag.p95)} ms</strong></div>
+        <div><span>Schedule lag max</span><strong>${fmtMs(scheduleLag.max)} ms</strong></div>` : ''}
+      </div>
+      <div class="telemetry-note">Latency is measured from the intended send time for arrival-rate runs. Event-loop delay shows when the local Electron generator may be contributing to the result.</div>
     </div>
 
     <div class="table-section">
@@ -617,13 +649,16 @@ $('tabUrl').onclick = () => setTab('url');
 
 $('urlSubMode').onchange = () => {
   const m = $('urlSubMode').value;
+  $('urlConcurrencyWrap').style.display = (m === 'concurrency' || m === 'duration') ? '' : 'none';
   $('urlTotalWrap').style.display = (m === 'fixed' || m === 'concurrency') ? '' : 'none';
-  $('urlDurationWrap').style.display = m === 'duration' ? '' : 'none';
+  $('urlDurationWrap').style.display = (m === 'duration' || m === 'arrival_rate') ? '' : 'none';
+  $('urlArrivalRateWrap').style.display = m === 'arrival_rate' ? '' : 'none';
   recalcTotal();
 };
 $('urlTotal').oninput = recalcTotal;
 $('urlConcurrency').oninput = recalcTotal;
 $('urlDurationSec').oninput = recalcTotal;
+$('urlArrivalRate').oninput = recalcTotal;
 
 let clearConfirmTimer = null;
 $('clearHistory').onclick = async () => {
