@@ -32,6 +32,8 @@
 
 ---
 
+If you found this while searching for a **desktop HTTP load tester**, **API stress tester**, **cURL benchmark tool**, **local REST performance tester**, or a way to measure **p50/p95/p99 latency** without a cloud account, Electron Stress Lab is built for that workflow. It accepts browser **Copy as cURL** commands and turns them into repeatable local runs for debugging an API, checking concurrency, or comparing endpoint performance.
+
 ## Why Electron Stress Lab?
 
 Most API load checks start with **Copy as cURL** from Chrome DevTools — and quickly turn into messy terminal scripts or heavyweight cloud tools. **Electron Stress Lab** gives you a fast, 100% local desktop workspace that preserves your exact headers, auth tokens, and request bodies while giving you real-time telemetry, latency percentiles, and persistent run history.
